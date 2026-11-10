@@ -2,10 +2,8 @@ package devicelog
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -16,15 +14,13 @@ import (
 	"go-aiq-backend/internal/platform/owner"
 )
 
-// ErrRateLimited is returned when a device uploads logs too often.
-var ErrRateLimited = errors.New("too many log uploads")
-
 const (
 	// Retention is how long logs are kept.
 	Retention = 30 * 24 * time.Hour
-	// uploadsPerWindow uploads are accepted per device per rateWindow.
-	uploadsPerWindow = 20
-	rateWindow       = time.Hour
+	// UploadsPerWindow uploads are accepted per device per RateWindow; the
+	// limit is enforced on the upload route (see routes.go).
+	UploadsPerWindow = 20
+	RateWindow       = time.Hour
 	defaultLimit     = 50
 	messageLimit     = 256
 )
@@ -34,25 +30,18 @@ var levelOrder = []entlog.Level{entlog.LevelDebug, entlog.LevelInfo, entlog.Leve
 
 // Service handles device log ingestion and retrieval.
 type Service struct {
-	repo    Repository
-	now     func() time.Time
-	mu      sync.Mutex
-	uploads map[uuid.UUID][]time.Time
-	// swept is when uploads was last cleared of devices that went quiet.
-	swept time.Time
+	repo Repository
+	now  func() time.Time
 }
 
 // NewService creates a new device log service.
 func NewService(repo Repository) *Service {
-	return &Service{repo: repo, now: time.Now, uploads: map[uuid.UUID][]time.Time{}}
+	return &Service{repo: repo, now: time.Now}
 }
 
 // Ingest stores a device's batch. A non-zero Dropped count is stored as an
 // extra warning so owners know entries were lost on the device.
 func (s *Service) Ingest(ctx context.Context, deviceID uuid.UUID, req UploadRequest) (*UploadResult, error) {
-	if !s.allow(deviceID) {
-		return nil, ErrRateLimited
-	}
 	logs := make([]NewLog, 0, len(req.Entries)+1)
 	for _, entry := range req.Entries {
 		log := NewLog{
@@ -138,50 +127,6 @@ func (s *Service) RunRetention(ctx context.Context, interval time.Duration, onEr
 		case <-ticker.C:
 		}
 	}
-}
-
-// allow applies a sliding-window, in-memory per-device rate limit.
-func (s *Service) allow(deviceID uuid.UUID) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	now := s.now()
-	s.sweep(now)
-	recent := withinWindow(s.uploads[deviceID], now)
-	if len(recent) >= uploadsPerWindow {
-		s.uploads[deviceID] = recent
-		return false
-	}
-	s.uploads[deviceID] = append(recent, now)
-	return true
-}
-
-// sweep forgets devices with no uploads inside the window, at most once per
-// window, so the limiter doesn't grow with every device it has ever seen.
-// The caller holds s.mu.
-func (s *Service) sweep(now time.Time) {
-	if now.Sub(s.swept) < rateWindow {
-		return
-	}
-	s.swept = now
-	for id, uploads := range s.uploads {
-		if recent := withinWindow(uploads, now); len(recent) == 0 {
-			delete(s.uploads, id)
-		} else {
-			s.uploads[id] = recent
-		}
-	}
-}
-
-// withinWindow keeps the upload times younger than rateWindow, reusing the
-// slice's storage.
-func withinWindow(uploads []time.Time, now time.Time) []time.Time {
-	recent := uploads[:0]
-	for _, at := range uploads {
-		if now.Sub(at) < rateWindow {
-			recent = append(recent, at)
-		}
-	}
-	return recent
 }
 
 func levelsFrom(minimum string) []entlog.Level {
