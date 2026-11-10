@@ -1646,6 +1646,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
         "500":
           description: Internal Server Error
           schema:
@@ -1676,6 +1680,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
         "500":
           description: Internal Server Error
           schema:
@@ -1704,6 +1712,10 @@ paths:
             $ref: '#/definitions/problem.Problem'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/problem.Problem'
         "500":
@@ -1746,6 +1758,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
         "500":
           description: Internal Server Error
           schema:
@@ -1766,6 +1782,10 @@ paths:
             $ref: '#/definitions/airquality.PublicMapResponse'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/problem.Problem'
         "500":
