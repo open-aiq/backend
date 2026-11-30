@@ -2,9 +2,6 @@ package devicelog
 
 import "time"
 
-// MaxBatch is the most entries a device may upload per request.
-const MaxBatch = 50
-
 // Entry is one log record uploaded by a device.
 type Entry struct {
 	Level     string `json:"level" validate:"required,oneof=debug info warn error" example:"warn"`
@@ -16,7 +13,8 @@ type Entry struct {
 	Ts *int64 `json:"ts" validate:"omitempty,gt=0" example:"1793700000"`
 }
 
-// UploadRequest is the payload of POST /device/logs.
+// UploadRequest is the payload of POST /device/logs. A batch holds at most 50
+// entries (the max tag below).
 type UploadRequest struct {
 	Entries []Entry `json:"entries" validate:"max=50,dive"`
 	// Dropped counts entries the device discarded because its buffer was full.

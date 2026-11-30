@@ -85,7 +85,7 @@ SELECT
 	round(temp::numeric, 1),
 	round((35 + random() * 50)::numeric, 1),
 	round((temp + 3 + random() * 3)::numeric, 1),
-	'dht22',
+	'sht30',
 	ts
 FROM (
 	SELECT
@@ -106,7 +106,7 @@ INSERT INTO device_readings
 	 lat, lon, location_provider, created_at)
 VALUES
 	(:'dev_id'::uuid, 18.2, 30.4, 45.8, 'pms5003', 64,
-	 31.5, 58.0, 35.9, 'dht22',
+	 31.5, 58.0, 35.9, 'sht30',
 	 24.8607, 67.0011, 'mobile', now());
 
 SELECT count(*) AS total_readings FROM device_readings WHERE device_id = :'dev_id'::uuid;

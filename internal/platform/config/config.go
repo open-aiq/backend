@@ -28,7 +28,8 @@ type Config struct {
 	// ClerkAllowNativeClients accepts Clerk session tokens without an azp claim,
 	// which is how tokens issued to the mobile app look.
 	ClerkAllowNativeClients bool `env:"CLERK_ALLOW_NATIVE_CLIENTS,required"`
-	// FirmwarePublishToken authorizes POST /firmware/releases (CI / make release).
+	// FirmwarePublishToken authorizes POST /firmware/releases, which is called
+	// by hand to register the image after a device release.
 	FirmwarePublishToken string `env:"FIRMWARE_PUBLISH_TOKEN,required" mod:"trim" validate:"required,min=32"`
 	DB                   DBConfig
 }

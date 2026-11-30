@@ -92,10 +92,10 @@ func (s *Service) Create(ctx context.Context, ownerID string, req CreateDeviceRe
 var ErrNoUpdateFields = errors.New("no fields to update")
 var ErrLocationRequiresPublic = errors.New("location sharing requires a public device")
 
-// Update applies a partial update to a device, enforcing explicit location
-// consent and revoking it whenever the device becomes private.
-// and returns its updated public view. It returns ErrDeviceNotFound if no
-// device with that id exists, and ErrNoUpdateFields if the request is empty.
+// Update applies a partial update to a device and returns its updated view.
+// Sharing the location needs a public device, and making a device private
+// revokes location sharing. It returns ErrDeviceNotFound if the owner has no
+// device with that id, and ErrNoUpdateFields if the request is empty.
 func (s *Service) Update(ctx context.Context, ownerID string, id uuid.UUID, req UpdateDeviceRequest) (*Device, error) {
 	if req.Name == nil && req.IsOutdoor == nil && req.IsPublic == nil && req.IsLocationPublic == nil {
 		return nil, ErrNoUpdateFields
@@ -164,18 +164,9 @@ func (s *Service) RotateKey(ctx context.Context, ownerID string, id uuid.UUID) (
 	}, nil
 }
 
-// Authenticate verifies a device_id/device_key pair and returns the device's
-// internal id on success, or ErrInvalidCredentials otherwise.
-func (s *Service) Authenticate(ctx context.Context, deviceID, deviceKey string) (uuid.UUID, error) {
-	d, err := s.authenticate(ctx, deviceID, deviceKey)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return d.ID, nil
-}
-
-// AuthenticateDevice authenticates a device (see Authenticate) and records the
-// firmware version it reported when that changed. An empty version is ignored.
+// AuthenticateDevice verifies a device_id/device_key pair and returns the
+// device's internal id, or ErrInvalidCredentials. It records the firmware
+// version the device reported when that changed; an empty version is ignored.
 // Implements middleware.DeviceAuthenticator.
 func (s *Service) AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion string) (uuid.UUID, error) {
 	d, err := s.authenticate(ctx, deviceID, deviceKey)
@@ -217,7 +208,7 @@ func (s *Service) Delete(ctx context.Context, ownerID string, id uuid.UUID) erro
 	return nil
 }
 
-// List returns all registered devices without their secret keys.
+// List returns the owner's devices, newest first, without their secret keys.
 func (s *Service) List(ctx context.Context, ownerID string) ([]Device, error) {
 	entDevices, err := s.repo.List(ctx, ownerID)
 	if err != nil {

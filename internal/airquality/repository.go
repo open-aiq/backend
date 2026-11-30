@@ -40,7 +40,8 @@ type PublicMapReading struct {
 
 // Repository defines the data access interface for aggregated air quality
 // data. On every method, a non-nil deviceID restricts the readings to that
-// device (by internal id); nil aggregates across all devices.
+// device (by internal id); nil aggregates across every device in scope (the
+// owner's devices, or public ones).
 type Repository interface {
 	// AverageSince averages all metrics over readings created at or after
 	// since, returning the sample count (0 when there is no data).

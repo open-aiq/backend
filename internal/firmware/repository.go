@@ -2,6 +2,7 @@ package firmware
 
 import (
 	"context"
+	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
@@ -19,7 +20,9 @@ type JobUpdate struct {
 	Error      *string
 	ClearError bool
 	ReleaseID  *uuid.UUID
+	// ApprovedBy and ApprovedAt record a new approval; set both or neither.
 	ApprovedBy *string
+	ApprovedAt *time.Time
 }
 
 // Repository defines data access for firmware releases and OTA jobs.
@@ -30,7 +33,6 @@ type Repository interface {
 	GetRelease(ctx context.Context, id uuid.UUID) (*ent.FirmwareRelease, error)
 	// GetOwnedDevice returns an ent.NotFoundError unless ownerID owns the device.
 	GetOwnedDevice(ctx context.Context, ownerID string, id uuid.UUID) (*ent.Device, error)
-	GetDevice(ctx context.Context, id uuid.UUID) (*ent.Device, error)
 	// LatestJob returns the newest job of a device (release loaded), or nil.
 	LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent.OtaJob, error)
 	// LatestJobs returns the newest job per device (release loaded).
@@ -75,10 +77,6 @@ func (r *entRepository) GetRelease(ctx context.Context, id uuid.UUID) (*ent.Firm
 
 func (r *entRepository) GetOwnedDevice(ctx context.Context, ownerID string, id uuid.UUID) (*ent.Device, error) {
 	return r.client.Device.Query().Where(entdevice.ID(id), entdevice.OwnerID(ownerID)).Only(ctx)
-}
-
-func (r *entRepository) GetDevice(ctx context.Context, id uuid.UUID) (*ent.Device, error) {
-	return r.client.Device.Get(ctx, id)
 }
 
 func (r *entRepository) LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent.OtaJob, error) {
@@ -140,7 +138,10 @@ func (r *entRepository) UpdateJob(ctx context.Context, id uuid.UUID, from []otaj
 		builder.SetReleaseID(*update.ReleaseID)
 	}
 	if update.ApprovedBy != nil {
-		builder.SetApprovedBy(*update.ApprovedBy).SetApprovedAt(timeNow())
+		builder.SetApprovedBy(*update.ApprovedBy)
+	}
+	if update.ApprovedAt != nil {
+		builder.SetApprovedAt(*update.ApprovedAt)
 	}
 	if err := builder.Exec(ctx); err != nil {
 		return nil, err

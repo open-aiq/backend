@@ -19,11 +19,12 @@ type Device struct {
 // Fields of the Device.
 func (Device) Fields() []ent.Field {
 	return []ent.Field{
-		// Internal primary key. Universally unique, never exposed in the API.
+		// Primary key. It's the "id" the API returns and uses in paths such as
+		// /devices/{id}; the device itself authenticates with device_id.
 		field.UUID("id", uuid.UUID{}).
 			Default(uuid.New).
 			Immutable().
-			Comment("Internal primary key; never exposed in API responses"),
+			Comment("Primary key; the id used in API paths such as /devices/{id}"),
 		// Public, opaque device identifier that clients integrate against,
 		// e.g. "dev_9f1c8a3b...". Independent from the internal PK so it can be
 		// reissued later without touching foreign keys.

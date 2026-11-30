@@ -25,7 +25,7 @@ func NewHandler(service *Service) *Handler {
 // Publish godoc
 //
 // @Summary Publish a firmware release
-// @Description Registers an OTA image hosted at an HTTPS URL. Called by the device release pipeline with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.
+// @Description Registers an OTA image hosted at an HTTPS URL. Nothing calls it automatically: after a device release, register the image by hand with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.
 // @Tags Firmware
 // @Accept json
 // @Produce json
@@ -34,8 +34,10 @@ func NewHandler(service *Service) *Handler {
 // @Param request body PublishReleaseRequest true "Release metadata"
 //
 // @Success 201 {object} ReleaseResponse
+// @Failure 400 {object} problem.Problem
 // @Failure 401 {object} problem.Problem
 // @Failure 409 {object} problem.Problem
+// @Failure 413 {object} problem.Problem
 // @Failure 415 {object} problem.Problem
 // @Failure 422 {object} problem.Problem
 // @Failure 500 {object} problem.Problem
@@ -60,7 +62,7 @@ func (h *Handler) Publish(c *gin.Context) {
 			problem.Write(c, problem.Conflict, "A release with this version already exists.")
 		default:
 			_ = c.Error(err)
-			problem.Write(c, problem.Internal, "Failed to publish release.")
+			problem.Write(c, problem.Internal, "Failed to publish the release.")
 		}
 		return
 	}
@@ -112,9 +114,12 @@ func (h *Handler) DeviceOta(c *gin.Context) {
 // @Param request body ApproveRequest true "Release to install"
 //
 // @Success 200 {object} JobResponse
+// @Failure 400 {object} problem.Problem
 // @Failure 401 {object} problem.Problem
 // @Failure 404 {object} problem.Problem
 // @Failure 409 {object} problem.Problem
+// @Failure 413 {object} problem.Problem
+// @Failure 415 {object} problem.Problem
 // @Failure 422 {object} problem.Problem
 // @Failure 500 {object} problem.Problem
 //
@@ -188,6 +193,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 //
 // @Success 200 {object} DeviceJobResponse
 // @Failure 401 {object} problem.Problem
+// @Failure 422 {object} problem.Problem
 // @Failure 500 {object} problem.Problem
 //
 // @Router /device/ota [get]
@@ -214,12 +220,16 @@ func (h *Handler) DeviceCheck(c *gin.Context) {
 //
 // @Param X-Device-ID header string true "Public device id (dev_...)"
 // @Param X-Device-Key header string true "Secret device key (sk_...)"
+// @Param X-Firmware-Version header string false "Running firmware version"
 // @Param request body StatusReportRequest true "Progress report"
 //
 // @Success 200 {object} JobResponse
+// @Failure 400 {object} problem.Problem
 // @Failure 401 {object} problem.Problem
 // @Failure 404 {object} problem.Problem
 // @Failure 409 {object} problem.Problem
+// @Failure 413 {object} problem.Problem
+// @Failure 415 {object} problem.Problem
 // @Failure 422 {object} problem.Problem
 // @Failure 500 {object} problem.Problem
 //

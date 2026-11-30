@@ -18,7 +18,7 @@ type TemperatureData struct {
 	Temperature *float64 `json:"temperature" validate:"required" example:"31.2"`
 	Humidity    *float64 `json:"humidity" validate:"required,gte=0,lte=100" example:"64.5"`
 	HeatIndex   *float64 `json:"heat_index" validate:"required" example:"36.8"`
-	Provider    string   `json:"provider" mod:"trim" validate:"required,max=50,provider" example:"dht22"`
+	Provider    string   `json:"provider" mod:"trim" validate:"required,max=50,provider" example:"sht30"`
 }
 
 // Location is the optional location fix of an upload, provided by a paired mobile.

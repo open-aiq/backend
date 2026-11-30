@@ -30,9 +30,6 @@ var (
 	ErrJobChanged        = errors.New("the update job changed concurrently")
 )
 
-// timeNow is replaced in tests.
-var timeNow = time.Now
-
 // Summary statuses shown as the device badge.
 const (
 	SummaryUpToDate        = "up_to_date"
@@ -43,11 +40,12 @@ const (
 // Service handles firmware releases and OTA job orchestration.
 type Service struct {
 	repo Repository
+	now  func() time.Time
 }
 
 // NewService creates a new firmware service.
 func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
+	return &Service{repo: repo, now: time.Now}
 }
 
 // Publish registers a new firmware release.
@@ -125,7 +123,9 @@ func (s *Service) Approve(ctx context.Context, ownerID string, deviceID uuid.UUI
 			return nil, ErrUpdateInProgress
 		case otajob.StatusApproved:
 			status := otajob.StatusApproved
-			updated, err := s.repo.UpdateJob(ctx, current.ID, []otajob.Status{otajob.StatusApproved}, JobUpdate{Status: &status, ReleaseID: &release.ID, ApprovedBy: &ownerID, ClearError: true})
+			approvedAt := s.now()
+			update := JobUpdate{Status: &status, ReleaseID: &release.ID, ApprovedBy: &ownerID, ApprovedAt: &approvedAt, ClearError: true}
+			updated, err := s.repo.UpdateJob(ctx, current.ID, []otajob.Status{otajob.StatusApproved}, update)
 			if err != nil {
 				if ent.IsNotFound(err) {
 					// The device started it, or it was cancelled, meanwhile.

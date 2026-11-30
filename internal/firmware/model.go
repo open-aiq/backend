@@ -10,10 +10,10 @@ import (
 // (device/partitions.csv: 0x1F0000). Larger images could never be installed.
 const MaxImageSize int64 = 0x1F0000
 
-// PublishReleaseRequest registers a firmware image built and hosted by CI.
+// PublishReleaseRequest registers a firmware image attached to a device release.
 type PublishReleaseRequest struct {
 	Version string `json:"version" mod:"trim" validate:"required,max=32" example:"0.2.0"`
-	URL     string `json:"url" mod:"trim" validate:"required,url,startswith=https://,max=2048" example:"https://github.com/open-aiq/aqs-device/releases/download/v0.2.0/device_rust.bin"`
+	URL     string `json:"url" mod:"trim" validate:"required,url,startswith=https://,max=2048" example:"https://github.com/open-aiq/device/releases/download/v0.2.0/airmonitor-v0.2.0-sh1106-ota.bin"`
 	SHA256  string `json:"sha256" mod:"trim,lcase" validate:"required,len=64,hexadecimal" example:"53ff9481b8ea2e8ec2c9533432c1e66df99c68a0a9e3079dc455547b13d39346"`
 	Size    int64  `json:"size" validate:"required,gt=0" example:"1600800"`
 	Notes   string `json:"notes" mod:"trim" validate:"max=4000" example:"Adds secure BLE pairing."`

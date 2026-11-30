@@ -2,8 +2,10 @@
 #
 # release.sh — cut a new release.
 #
-# Prompts for a version bump (major/minor/patch), builds the release artifacts,
-# tags the commit, and publishes a GitHub release with the artifacts attached.
+# Takes a version bump (major/minor/patch) or an exact semantic version, checks
+# that its major.minor is in the docs version registry, builds the release
+# artifacts, tags the commit, publishes a GitHub release with the artifacts
+# attached, and starts a docs deploy so the release is listed.
 #
 # Intended to be run via `make release`, which passes the configuration below
 # as environment variables. Requires an authenticated `gh` CLI.

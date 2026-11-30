@@ -1,7 +1,7 @@
 ENGINE := podman
 CONTAINER := openaiq-postgres
 CONTAINER_VOLUME := openaiq-pgdata
-DB_VERION := 18
+DB_VERSION := 18
 BACKUP_DIR ?= backups
 TOOLS_DIR    := $(CURDIR)/.tools
 AQUA_VERSION := v2.66.0
@@ -15,7 +15,7 @@ SWAG  := $(AQUA_ROOT_DIR)/bin/swag
 AIR   := $(AQUA_ROOT_DIR)/bin/air
 HL    := $(AQUA_ROOT_DIR)/bin/hl
 
-# Load .env so DATABASE_URL is available to the db-* targets.
+# Load .env so DATABASE_URL is available to the db:* and migration:* targets.
 # DATABASE_URL has no fallback — it must be defined in .env (see .env.example).
 -include .env
 
@@ -33,7 +33,7 @@ help:
 	@echo ""
 	@sed -n 's/^## //p' $(MAKEFILE_LIST) | awk '{ i = index($$0, ": "); if (i) printf "  %-20s %s\n", substr($$0, 1, i - 1), substr($$0, i + 2); else print "" }'
 
-## init: install deps and setup the path, run this command before starting the work
+## init: Install the pinned dev tools into .tools/ (run once before anything else)
 init:
 	@test -x "$(TOOLS_DIR)/bin/aqua" || GOTOOLCHAIN=auto GOBIN="$(TOOLS_DIR)/bin" go install github.com/aquaproj/aqua/v2/cmd/aqua@$(AQUA_VERSION)
 	@"$(TOOLS_DIR)/bin/aqua" install
@@ -84,7 +84,6 @@ swagger\:gen:
 	"$(SWAG)" init -g cmd/server/main.go -o docs
 	go run ./cmd/problemgen -out docs/problems.json
 
-
 ## build: Regenerate code, generate swagger, and build the binary
 build:
 	@$(MAKE) --no-print-directory orm:gen
@@ -119,9 +118,6 @@ migration\:gen:
 ## migration:apply: Apply all pending migrations to DATABASE_URL
 migration\:apply: require-database-url
 	"$(ATLAS)" migrate apply --env defaultConfig --url "$(DATABASE_URL)"
-
-
-
 
 # Fail fast if DATABASE_URL isn't defined (no fallback; see .env.example).
 require-database-url:
@@ -162,7 +158,7 @@ db\:up: require-database-url
 	  --shm-size=256m \
 	  --health-cmd="pg_isready -U $$user -d $$db" \
 	  --health-interval=10s --health-timeout=5s --health-retries=5 \
-	  postgres:$(DB_VERION)-alpine; \
+	  postgres:$(DB_VERSION)-alpine; \
 	echo "Waiting for $(CONTAINER) to become healthy..."; \
 	attempt=0; \
 	while :; do \
@@ -239,8 +235,6 @@ db\:logs:
 db\:shell: require-database-url
 	@$(ENGINE) exec -it $(CONTAINER) psql -d "$(DATABASE_URL)"
 
-
-##.
 ## release: Build, tag, and publish — make release [version=major|minor|patch|1.2.3|1.2.3-rc.1]
 release:
 	@RELEASE_BRANCH="$(RELEASE_BRANCH)" RELEASE_VERSION="$(version)" DIST="$(DIST)" BINARY="$(BINARY)" PLATFORMS="$(PLATFORMS)" \

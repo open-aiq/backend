@@ -34,8 +34,8 @@ func NewService(repo Repository) *Service {
 // GetCurrent returns metrics averaged over the last hour, the device status
 // (offline once the newest reading is older than offlineThreshold), and the
 // latest known location. A non-nil deviceID restricts everything to that
-// device; nil aggregates across all devices. It returns ErrNoData only when no
-// readings exist at all (device never reported).
+// device; nil aggregates across the caller's devices. It returns ErrNoData
+// only when no readings exist at all (the device never reported).
 func (s *Service) GetCurrent(ctx context.Context, deviceID *uuid.UUID, scope Scope) (*CurrentAirQuality, error) {
 	if deviceID != nil {
 		ok, err := s.repo.DeviceAccessible(ctx, *deviceID, scope)
@@ -170,7 +170,7 @@ func (s *Service) GetHistorical(ctx context.Context, timeline string, deviceID *
 }
 
 // GetCustomRange returns daily averages between start and end (inclusive),
-// across all devices.
+// across the caller's devices.
 func (s *Service) GetCustomRange(ctx context.Context, start, end time.Time, scope Scope) ([]DataPoint, error) {
 	// end is a date; extend it by a day so the whole end date is included.
 	buckets, err := s.repo.BucketedAverages(ctx, start, end.AddDate(0, 0, 1), "day", nil, scope)
