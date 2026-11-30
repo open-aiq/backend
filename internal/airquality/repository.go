@@ -13,6 +13,7 @@ import (
 	entdevice "go-aiq-backend/internal/platform/ent/device"
 	entreading "go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/predicate"
+	"go-aiq-backend/internal/platform/owner"
 )
 
 type Scope struct {
@@ -133,13 +134,11 @@ func (r *entRepository) scopedQuery(deviceID *uuid.UUID, scope Scope) *ent.Devic
 }
 
 func (r *entRepository) DeviceAccessible(ctx context.Context, id uuid.UUID, scope Scope) (bool, error) {
-	p := []predicate.Device{entdevice.ID(id)}
+	p := owner.Device(scope.OwnerID, id)
 	if scope.Public {
-		p = append(p, entdevice.IsPublic(true))
-	} else {
-		p = append(p, entdevice.OwnerID(scope.OwnerID))
+		p = entdevice.And(entdevice.ID(id), entdevice.IsPublic(true))
 	}
-	return r.client.Device.Query().Where(p...).Exist(ctx)
+	return r.client.Device.Query().Where(p).Exist(ctx)
 }
 
 func (r *entRepository) AverageSince(ctx context.Context, since time.Time, deviceID *uuid.UUID, scope Scope) (*AirQuality, int, error) {

@@ -9,6 +9,7 @@ import (
 
 	"go-aiq-backend/internal/platform/input"
 	"go-aiq-backend/internal/platform/middleware"
+	"go-aiq-backend/internal/platform/owner"
 	"go-aiq-backend/internal/platform/problem"
 )
 
@@ -53,17 +54,7 @@ func (h *Handler) Publish(c *gin.Context) {
 	}
 	release, err := h.service.Publish(c.Request.Context(), req)
 	if err != nil {
-		switch {
-		case errors.Is(err, ErrInvalidVersion):
-			problem.Write(c, problem.Validation, "The version must be a semantic version.", problem.Violation{In: "body", Name: "version", Code: "format", Detail: "version must look like 1.2.3"})
-		case errors.Is(err, ErrImageTooLarge):
-			problem.Write(c, problem.Validation, "The image does not fit an OTA slot.", problem.Violation{In: "body", Name: "size", Code: "max", Detail: "size must not exceed the OTA slot size"})
-		case errors.Is(err, ErrReleaseExists):
-			problem.Write(c, problem.Conflict, "A release with this version already exists.")
-		default:
-			_ = c.Error(err)
-			problem.Write(c, problem.Internal, "Failed to publish the release.")
-		}
+		writeError(c, err, "Failed to publish the release.")
 		return
 	}
 	c.IndentedJSON(http.StatusCreated, ReleaseResponse{Data: *release})
@@ -96,7 +87,7 @@ func (h *Handler) DeviceOta(c *gin.Context) {
 	}
 	state, err := h.service.DeviceOta(c.Request.Context(), middleware.UserID(c), id)
 	if err != nil {
-		h.writeError(c, err, "Failed to get the update state.")
+		writeError(c, err, "Failed to get the update state.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, DeviceOtaResponse{Data: *state})
@@ -140,7 +131,7 @@ func (h *Handler) Approve(c *gin.Context) {
 	releaseID, _ := uuid.Parse(req.ReleaseID)
 	job, err := h.service.Approve(c.Request.Context(), middleware.UserID(c), id, releaseID)
 	if err != nil {
-		h.writeError(c, err, "Failed to approve the update.")
+		writeError(c, err, "Failed to approve the update.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, JobResponse{Data: *job})
@@ -174,7 +165,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 	}
 	job, err := h.service.Cancel(c.Request.Context(), middleware.UserID(c), id)
 	if err != nil {
-		h.writeError(c, err, "Failed to cancel the update.")
+		writeError(c, err, "Failed to cancel the update.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, JobResponse{Data: *job})
@@ -203,8 +194,7 @@ func (h *Handler) DeviceCheck(c *gin.Context) {
 	}
 	job, err := h.service.DeviceCheck(c.Request.Context(), middleware.DeviceID(c))
 	if err != nil {
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to check for updates.")
+		writeError(c, err, "Failed to check for updates.")
 		return
 	}
 	c.JSON(http.StatusOK, DeviceJobResponse{Data: job})
@@ -244,15 +234,23 @@ func (h *Handler) DeviceReport(c *gin.Context) {
 	}
 	job, err := h.service.DeviceReport(c.Request.Context(), middleware.DeviceID(c), req)
 	if err != nil {
-		h.writeError(c, err, "Failed to record the update status.")
+		writeError(c, err, "Failed to record the update status.")
 		return
 	}
 	c.JSON(http.StatusOK, JobResponse{Data: *job})
 }
 
-func (h *Handler) writeError(c *gin.Context, err error, fallback string) {
+// writeError maps a service error to its problem response; anything
+// unexpected becomes a 500 with fallback as the detail.
+func writeError(c *gin.Context, err error, fallback string) {
 	switch {
-	case errors.Is(err, ErrDeviceNotFound):
+	case errors.Is(err, ErrInvalidVersion):
+		problem.Write(c, problem.Validation, "The version must be a semantic version.", problem.Violation{In: "body", Name: "version", Code: "format", Detail: "version must look like 1.2.3"})
+	case errors.Is(err, ErrImageTooLarge):
+		problem.Write(c, problem.Validation, "The image does not fit an OTA slot.", problem.Violation{In: "body", Name: "size", Code: "max", Detail: "size must not exceed the OTA slot size"})
+	case errors.Is(err, ErrReleaseExists):
+		problem.Write(c, problem.Conflict, "A release with this version already exists.")
+	case errors.Is(err, owner.ErrDeviceNotFound):
 		problem.Write(c, problem.NotFound, "Device not found.")
 	case errors.Is(err, ErrReleaseNotFound):
 		problem.Write(c, problem.NotFound, "Release not found.")
@@ -271,7 +269,6 @@ func (h *Handler) writeError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, ErrInvalidTransition):
 		problem.Write(c, problem.Conflict, "The update job no longer accepts this status.")
 	default:
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, fallback)
+		problem.Fail(c, err, fallback)
 	}
 }

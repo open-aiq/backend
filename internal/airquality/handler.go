@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"go-aiq-backend/internal/platform/input"
 	"go-aiq-backend/internal/platform/middleware"
+	"go-aiq-backend/internal/platform/owner"
 	"go-aiq-backend/internal/platform/problem"
 )
 
@@ -99,8 +100,7 @@ func (h *Handler) GetPublicMapDevices(c *gin.Context) {
 	}
 	devices, err := h.service.GetPublicMapDevices(c.Request.Context())
 	if err != nil {
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get the public map devices.")
+		writeError(c, err, "Failed to get the public map devices.")
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
@@ -114,20 +114,24 @@ func (h *Handler) respondCurrent(c *gin.Context, deviceID *uuid.UUID, scope Scop
 	}
 	current, err := h.service.GetCurrent(c.Request.Context(), deviceID, scope)
 	if err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			problem.Write(c, problem.NotFound, "Device not found.")
-			return
-		}
-		if errors.Is(err, ErrNoData) {
-			problem.Write(c, problem.NoReadings, "No readings received yet.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get the current readings.")
+		writeError(c, err, "Failed to get the current readings.")
 		return
 	}
 
 	c.IndentedJSON(http.StatusOK, CurrentResponse{Data: *current})
+}
+
+// writeError maps a service error to its problem response; anything
+// unexpected becomes a 500 with fallback as the detail.
+func writeError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, owner.ErrDeviceNotFound):
+		problem.Write(c, problem.NotFound, "Device not found.")
+	case errors.Is(err, ErrNoData):
+		problem.Write(c, problem.NoReadings, "No readings received yet.")
+	default:
+		problem.Fail(c, err, fallback)
+	}
 }
 
 type devicePath struct {
@@ -223,12 +227,7 @@ func (h *Handler) respondHistorical(c *gin.Context, deviceID *uuid.UUID, scope S
 
 	data, err := h.service.GetHistorical(c.Request.Context(), query.Timeline, deviceID, scope)
 	if err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			problem.Write(c, problem.NotFound, "Device not found.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get the reading history.")
+		writeError(c, err, "Failed to get the reading history.")
 		return
 	}
 
@@ -280,8 +279,7 @@ func (h *Handler) GetCustomRange(c *gin.Context) {
 
 	data, err := h.service.GetCustomRange(c.Request.Context(), start, end, Scope{OwnerID: middleware.UserID(c)})
 	if err != nil {
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get the readings for that date range.")
+		writeError(c, err, "Failed to get the readings for that date range.")
 		return
 	}
 

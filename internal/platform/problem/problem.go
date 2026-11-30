@@ -77,3 +77,9 @@ func WriteHTTP(w http.ResponseWriter, r *http.Request, kind Kind, detail string)
 	w.WriteHeader(kind.Status)
 	_ = json.NewEncoder(w).Encode(Problem{Type: TypeURL(kind), Title: kind.Title, Status: kind.Status, Detail: detail, Instance: r.URL.Path})
 }
+
+// Fail records err for the request log and writes a 500 with detail.
+func Fail(c *gin.Context, err error, detail string) {
+	_ = c.Error(err)
+	Write(c, Internal, detail)
+}

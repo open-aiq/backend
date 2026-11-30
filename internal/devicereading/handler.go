@@ -57,8 +57,7 @@ func (h *Handler) Upload(c *gin.Context) {
 
 	created, err := h.service.Ingest(c.Request.Context(), deviceID, &req)
 	if err != nil {
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to store the reading.")
+		problem.Fail(c, err, "Failed to store the reading.")
 		return
 	}
 

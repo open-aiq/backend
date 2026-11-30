@@ -8,10 +8,19 @@ import (
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/ent"
-	entdevice "go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
 	"go-aiq-backend/internal/platform/ent/otajob"
+	"go-aiq-backend/internal/platform/owner"
 )
+
+// NewRelease is a firmware release to store.
+type NewRelease struct {
+	Version string
+	URL     string
+	SHA256  string
+	Size    int64
+	Notes   string
+}
 
 // JobUpdate holds the job fields to change; nil fields are left unchanged.
 type JobUpdate struct {
@@ -27,22 +36,24 @@ type JobUpdate struct {
 
 // Repository defines data access for firmware releases and OTA jobs.
 type Repository interface {
-	// CreateRelease stores a release; a duplicate version is an ent constraint error.
-	CreateRelease(ctx context.Context, req PublishReleaseRequest) (*ent.FirmwareRelease, error)
+	// CreateRelease stores a release, or returns ErrReleaseExists for a
+	// duplicate version.
+	CreateRelease(ctx context.Context, release NewRelease) (*ent.FirmwareRelease, error)
 	ListReleases(ctx context.Context) ([]*ent.FirmwareRelease, error)
+	// GetRelease returns the release, or ErrReleaseNotFound.
 	GetRelease(ctx context.Context, id uuid.UUID) (*ent.FirmwareRelease, error)
-	// GetOwnedDevice returns an ent.NotFoundError unless ownerID owns the device.
+	// GetOwnedDevice returns owner.ErrDeviceNotFound unless ownerID owns the device.
 	GetOwnedDevice(ctx context.Context, ownerID string, id uuid.UUID) (*ent.Device, error)
 	// LatestJob returns the newest job of a device (release loaded), or nil.
 	LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent.OtaJob, error)
 	// LatestJobs returns the newest job per device (release loaded).
 	LatestJobs(ctx context.Context, deviceIDs []uuid.UUID) (map[uuid.UUID]*ent.OtaJob, error)
-	// CreateJob stores an approved job. A device that already has a job in
-	// flight makes it fail with an ent constraint error.
+	// CreateJob stores an approved job, or returns ErrJobChanged when the
+	// device already has a job in flight.
 	CreateJob(ctx context.Context, deviceID, releaseID uuid.UUID, approvedBy string) (*ent.OtaJob, error)
 	// UpdateJob applies update only while the job's status is one of from, so
-	// a concurrent change can't be overwritten. Otherwise it returns an
-	// ent.NotFoundError.
+	// a concurrent change can't be overwritten. Otherwise it returns
+	// ErrJobChanged.
 	UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.Status, update JobUpdate) (*ent.OtaJob, error)
 }
 
@@ -55,14 +66,18 @@ func NewEntRepository(client *ent.Client) Repository {
 	return &entRepository{client: client}
 }
 
-func (r *entRepository) CreateRelease(ctx context.Context, req PublishReleaseRequest) (*ent.FirmwareRelease, error) {
-	return r.client.FirmwareRelease.Create().
-		SetVersion(req.Version).
-		SetURL(req.URL).
-		SetSha256(req.SHA256).
-		SetSize(req.Size).
-		SetNotes(req.Notes).
+func (r *entRepository) CreateRelease(ctx context.Context, release NewRelease) (*ent.FirmwareRelease, error) {
+	created, err := r.client.FirmwareRelease.Create().
+		SetVersion(release.Version).
+		SetURL(release.URL).
+		SetSha256(release.SHA256).
+		SetSize(release.Size).
+		SetNotes(release.Notes).
 		Save(ctx)
+	if ent.IsConstraintError(err) {
+		return nil, ErrReleaseExists
+	}
+	return created, err
 }
 
 func (r *entRepository) ListReleases(ctx context.Context) ([]*ent.FirmwareRelease, error) {
@@ -72,11 +87,19 @@ func (r *entRepository) ListReleases(ctx context.Context) ([]*ent.FirmwareReleas
 }
 
 func (r *entRepository) GetRelease(ctx context.Context, id uuid.UUID) (*ent.FirmwareRelease, error) {
-	return r.client.FirmwareRelease.Get(ctx, id)
+	release, err := r.client.FirmwareRelease.Get(ctx, id)
+	if ent.IsNotFound(err) {
+		return nil, ErrReleaseNotFound
+	}
+	return release, err
 }
 
 func (r *entRepository) GetOwnedDevice(ctx context.Context, ownerID string, id uuid.UUID) (*ent.Device, error) {
-	return r.client.Device.Query().Where(entdevice.ID(id), entdevice.OwnerID(ownerID)).Only(ctx)
+	d, err := r.client.Device.Query().Where(owner.Device(ownerID, id)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, owner.ErrDeviceNotFound
+	}
+	return d, err
 }
 
 func (r *entRepository) LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent.OtaJob, error) {
@@ -115,6 +138,9 @@ func (r *entRepository) CreateJob(ctx context.Context, deviceID, releaseID uuid.
 		SetReleaseID(releaseID).
 		SetApprovedBy(approvedBy).
 		Save(ctx)
+	if ent.IsConstraintError(err) {
+		return nil, ErrJobChanged
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -144,6 +170,9 @@ func (r *entRepository) UpdateJob(ctx context.Context, id uuid.UUID, from []otaj
 		builder.SetApprovedAt(*update.ApprovedAt)
 	}
 	if err := builder.Exec(ctx); err != nil {
+		if ent.IsNotFound(err) {
+			return nil, ErrJobChanged
+		}
 		return nil, err
 	}
 	return r.client.OtaJob.Query().Where(otajob.ID(id)).WithRelease().Only(ctx)

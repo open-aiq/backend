@@ -13,12 +13,11 @@ import (
 
 	"go-aiq-backend/internal/platform/ent"
 	entlog "go-aiq-backend/internal/platform/ent/devicelog"
+	"go-aiq-backend/internal/platform/owner"
 )
 
-var (
-	ErrDeviceNotFound = errors.New("device not found")
-	ErrRateLimited    = errors.New("too many log uploads")
-)
+// ErrRateLimited is returned when a device uploads logs too often.
+var ErrRateLimited = errors.New("too many log uploads")
 
 const (
 	// Retention is how long logs are kept.
@@ -95,7 +94,7 @@ func (s *Service) List(ctx context.Context, ownerID string, deviceID uuid.UUID, 
 		return nil, nil, fmt.Errorf("check owner: %w", err)
 	}
 	if !owned {
-		return nil, nil, ErrDeviceNotFound
+		return nil, nil, owner.ErrDeviceNotFound
 	}
 	limit := query.Limit
 	if limit == 0 {

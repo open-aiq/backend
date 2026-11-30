@@ -3,7 +3,6 @@ package middleware
 import (
 	"context"
 	"crypto/subtle"
-	"errors"
 	"regexp"
 	"strings"
 
@@ -22,17 +21,15 @@ const (
 
 const deviceIDKey = "device_internal_id"
 
-// ErrInvalidDeviceCredentials is returned by a DeviceAuthenticator when a
-// device_id/device_key pair does not authenticate.
-var ErrInvalidDeviceCredentials = errors.New("invalid device credentials")
-
 // firmwareVersionRE accepts semantic versions such as "0.2.0" or "1.4.0-rc.1".
 var firmwareVersionRE = regexp.MustCompile(`^v?\d{1,4}\.\d{1,4}\.\d{1,4}(-[0-9A-Za-z.-]{1,16})?$`)
 
 // DeviceAuthenticator verifies device credentials and records the firmware
-// version the device reported. Implemented by device.Service.
+// version the device reported. ok is false when the credentials don't
+// authenticate; err is for failures such as a database outage. Implemented by
+// device.Service.
 type DeviceAuthenticator interface {
-	AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion string) (uuid.UUID, error)
+	AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion string) (id uuid.UUID, ok bool, err error)
 }
 
 // DeviceAuth authenticates requests from physical devices using the
@@ -48,14 +45,14 @@ func DeviceAuth(auth DeviceAuthenticator) gin.HandlerFunc {
 			return
 		}
 
-		id, err := auth.AuthenticateDevice(c.Request.Context(), deviceID, deviceKey, NormalizeFirmwareVersion(c.GetHeader(HeaderFirmwareVersion)))
+		id, ok, err := auth.AuthenticateDevice(c.Request.Context(), deviceID, deviceKey, NormalizeFirmwareVersion(c.GetHeader(HeaderFirmwareVersion)))
 		if err != nil {
-			if errors.Is(err, ErrInvalidDeviceCredentials) {
-				problem.Abort(c, problem.Unauthorized, "Invalid device credentials.")
-				return
-			}
-			_ = c.Error(err)
-			problem.Abort(c, problem.Internal, "Failed to authenticate the device.")
+			problem.Fail(c, err, "Failed to authenticate the device.")
+			c.Abort()
+			return
+		}
+		if !ok {
+			problem.Abort(c, problem.Unauthorized, "Invalid device credentials.")
 			return
 		}
 

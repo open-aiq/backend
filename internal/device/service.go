@@ -13,17 +13,16 @@ import (
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/ent"
-	"go-aiq-backend/internal/platform/middleware"
+	"go-aiq-backend/internal/platform/owner"
 )
 
-// ErrDeviceNotFound is returned when an operation targets a device that does not exist.
-var ErrDeviceNotFound = errors.New("device not found")
-
-// ErrInvalidCredentials is returned when a device_id/device_key pair does not
-// authenticate. It deliberately covers both "unknown device" and "wrong key" so
-// device ids cannot be probed. It is the middleware's sentinel so DeviceAuth
-// can recognize it without importing this package.
-var ErrInvalidCredentials = middleware.ErrInvalidDeviceCredentials
+var (
+	// ErrNoUpdateFields is returned when an update request contains no fields.
+	ErrNoUpdateFields = errors.New("no fields to update")
+	// ErrLocationRequiresPublic is returned when location sharing is asked of
+	// a private device.
+	ErrLocationRequiresPublic = errors.New("location sharing requires a public device")
+)
 
 const (
 	// deviceIDPrefix namespaces the public device identifier.
@@ -70,7 +69,10 @@ func (s *Service) Create(ctx context.Context, ownerID string, req CreateDeviceRe
 		return nil, fmt.Errorf("generate device key: %w", err)
 	}
 
-	created, err := s.repo.Create(ctx, ownerID, deviceID, req.Name, hashDeviceKey(deviceKey), req.IsOutdoor, req.IsPublic, req.IsLocationPublic)
+	created, err := s.repo.Create(ctx, NewDevice{
+		OwnerID: ownerID, DeviceID: deviceID, Name: req.Name, KeyHash: hashDeviceKey(deviceKey),
+		IsOutdoor: req.IsOutdoor, IsPublic: req.IsPublic, IsLocationPublic: req.IsLocationPublic,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("create device: %w", err)
 	}
@@ -88,13 +90,9 @@ func (s *Service) Create(ctx context.Context, ownerID string, req CreateDeviceRe
 	}, nil
 }
 
-// ErrNoUpdateFields is returned when an update request contains no fields.
-var ErrNoUpdateFields = errors.New("no fields to update")
-var ErrLocationRequiresPublic = errors.New("location sharing requires a public device")
-
 // Update applies a partial update to a device and returns its updated view.
 // Sharing the location needs a public device, and making a device private
-// revokes location sharing. It returns ErrDeviceNotFound if the owner has no
+// revokes location sharing. It returns owner.ErrDeviceNotFound if the owner has no
 // device with that id, and ErrNoUpdateFields if the request is empty.
 func (s *Service) Update(ctx context.Context, ownerID string, id uuid.UUID, req UpdateDeviceRequest) (*Device, error) {
 	if req.Name == nil && req.IsOutdoor == nil && req.IsPublic == nil && req.IsLocationPublic == nil {
@@ -109,9 +107,6 @@ func (s *Service) Update(ctx context.Context, ownerID string, id uuid.UUID, req 
 		if req.IsPublic == nil {
 			existing, err := s.repo.Get(ctx, ownerID, id)
 			if err != nil {
-				if ent.IsNotFound(err) {
-					return nil, ErrDeviceNotFound
-				}
 				return nil, fmt.Errorf("get device: %w", err)
 			}
 			isPublic = existing.IsPublic
@@ -121,11 +116,8 @@ func (s *Service) Update(ctx context.Context, ownerID string, id uuid.UUID, req 
 		}
 	}
 
-	updated, err := s.repo.Update(ctx, ownerID, id, req)
+	updated, err := s.repo.Update(ctx, ownerID, id, Changes(req))
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, ErrDeviceNotFound
-		}
 		return nil, fmt.Errorf("update device: %w", err)
 	}
 
@@ -136,7 +128,7 @@ func (s *Service) Update(ctx context.Context, ownerID string, id uuid.UUID, req 
 // RotateKey generates a new secret key for the device with the given internal
 // id, invalidating the old key immediately. As at creation, the returned
 // CreatedDevice is the only time the new key is ever exposed. It returns
-// ErrDeviceNotFound if no device with that id exists.
+// owner.ErrDeviceNotFound if the owner has no device with that id.
 func (s *Service) RotateKey(ctx context.Context, ownerID string, id uuid.UUID) (*CreatedDevice, error) {
 	deviceKey, err := generateDeviceKey()
 	if err != nil {
@@ -145,9 +137,6 @@ func (s *Service) RotateKey(ctx context.Context, ownerID string, id uuid.UUID) (
 
 	updated, err := s.repo.UpdateKey(ctx, ownerID, id, hashDeviceKey(deviceKey))
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, ErrDeviceNotFound
-		}
 		return nil, fmt.Errorf("rotate device key: %w", err)
 	}
 
@@ -165,44 +154,34 @@ func (s *Service) RotateKey(ctx context.Context, ownerID string, id uuid.UUID) (
 }
 
 // AuthenticateDevice verifies a device_id/device_key pair and returns the
-// device's internal id, or ErrInvalidCredentials. It records the firmware
-// version the device reported when that changed; an empty version is ignored.
-// Implements middleware.DeviceAuthenticator.
-func (s *Service) AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion string) (uuid.UUID, error) {
-	d, err := s.authenticate(ctx, deviceID, deviceKey)
+// device's internal id. ok is false when the pair doesn't authenticate; an
+// unknown device and a wrong key look the same, so device ids can't be
+// probed. It records the firmware version the device reported when that
+// changed; an empty version is ignored. Implements
+// middleware.DeviceAuthenticator.
+func (s *Service) AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion string) (id uuid.UUID, ok bool, err error) {
+	d, err := s.repo.GetByDeviceID(ctx, deviceID)
+	if errors.Is(err, owner.ErrDeviceNotFound) {
+		return uuid.Nil, false, nil
+	}
 	if err != nil {
-		return uuid.Nil, err
+		return uuid.Nil, false, fmt.Errorf("get device: %w", err)
+	}
+	if subtle.ConstantTimeCompare([]byte(d.DeviceKey), []byte(hashDeviceKey(deviceKey))) != 1 {
+		return uuid.Nil, false, nil
 	}
 	if firmwareVersion != "" && (d.FirmwareVersion == nil || *d.FirmwareVersion != firmwareVersion) {
 		if err := s.repo.SetFirmwareVersion(ctx, d.ID, firmwareVersion); err != nil {
-			return uuid.Nil, fmt.Errorf("record firmware version: %w", err)
+			return uuid.Nil, false, fmt.Errorf("record firmware version: %w", err)
 		}
 	}
-	return d.ID, nil
+	return d.ID, true, nil
 }
 
-func (s *Service) authenticate(ctx context.Context, deviceID, deviceKey string) (*ent.Device, error) {
-	d, err := s.repo.GetByDeviceID(ctx, deviceID)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, ErrInvalidCredentials
-		}
-		return nil, fmt.Errorf("get device: %w", err)
-	}
-
-	if subtle.ConstantTimeCompare([]byte(d.DeviceKey), []byte(hashDeviceKey(deviceKey))) != 1 {
-		return nil, ErrInvalidCredentials
-	}
-	return d, nil
-}
-
-// Delete removes a device by its internal id. It returns ErrDeviceNotFound if no
-// device with that id exists.
+// Delete removes a device by its internal id. It returns
+// owner.ErrDeviceNotFound if the owner has no device with that id.
 func (s *Service) Delete(ctx context.Context, ownerID string, id uuid.UUID) error {
 	if err := s.repo.Delete(ctx, ownerID, id); err != nil {
-		if ent.IsNotFound(err) {
-			return ErrDeviceNotFound
-		}
 		return fmt.Errorf("delete device: %w", err)
 	}
 	return nil
@@ -248,11 +227,8 @@ func (s *Service) ListPublic(ctx context.Context) ([]PublicDevice, error) {
 
 func (s *Service) GetPublic(ctx context.Context, id uuid.UUID) (*PublicDevice, error) {
 	d, err := s.repo.GetPublic(ctx, id)
-	if ent.IsNotFound(err) {
-		return nil, ErrDeviceNotFound
-	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("get public device: %w", err)
 	}
 	p := toPublicDevice(d)
 	return &p, nil

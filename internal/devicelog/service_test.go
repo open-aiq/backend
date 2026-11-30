@@ -11,6 +11,7 @@ import (
 
 	"go-aiq-backend/internal/platform/ent"
 	entlog "go-aiq-backend/internal/platform/ent/devicelog"
+	"go-aiq-backend/internal/platform/owner"
 )
 
 type repoStub struct {
@@ -104,7 +105,7 @@ func TestListChecksOwnerFiltersLevelAndPaginates(t *testing.T) {
 	}
 
 	repo.owned = false
-	if _, _, err := service.List(context.Background(), "u", uuid.New(), ListQuery{}); !errors.Is(err, ErrDeviceNotFound) {
+	if _, _, err := service.List(context.Background(), "u", uuid.New(), ListQuery{}); !errors.Is(err, owner.ErrDeviceNotFound) {
 		t.Fatalf("got %v", err)
 	}
 }

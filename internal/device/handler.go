@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"go-aiq-backend/internal/platform/input"
 	"go-aiq-backend/internal/platform/middleware"
+	"go-aiq-backend/internal/platform/owner"
 	"go-aiq-backend/internal/platform/problem"
 )
 
@@ -54,12 +55,7 @@ func (h *Handler) Create(c *gin.Context) {
 
 	created, err := h.service.Create(c.Request.Context(), middleware.UserID(c), req)
 	if err != nil {
-		if errors.Is(err, ErrLocationRequiresPublic) {
-			problem.Write(c, problem.Validation, "Location sharing requires a public device.", problem.Violation{In: "body", Name: "is_location_public", Code: "requires", Detail: "is_location_public requires is_public to be true"})
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to register the device.")
+		writeError(c, err, "Failed to register the device.")
 		return
 	}
 
@@ -86,8 +82,7 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	devices, err := h.service.List(c.Request.Context(), middleware.UserID(c))
 	if err != nil {
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to list your devices.")
+		writeError(c, err, "Failed to list your devices.")
 		return
 	}
 
@@ -108,8 +103,7 @@ func (h *Handler) ListPublic(c *gin.Context) {
 	}
 	devices, err := h.service.ListPublic(c.Request.Context())
 	if err != nil {
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to list the public devices.")
+		writeError(c, err, "Failed to list the public devices.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, ListPublicDevicesResponse{Data: devices})
@@ -135,12 +129,7 @@ func (h *Handler) GetPublic(c *gin.Context) {
 	}
 	publicDevice, err := h.service.GetPublic(c.Request.Context(), id)
 	if err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			problem.Write(c, problem.NotFound, "Device not found.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get the public device.")
+		writeError(c, err, "Failed to get the public device.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, PublicDeviceResponse{Data: *publicDevice})
@@ -184,17 +173,7 @@ func (h *Handler) Update(c *gin.Context) {
 
 	updated, err := h.service.Update(c.Request.Context(), middleware.UserID(c), id, req)
 	if err != nil {
-		switch {
-		case errors.Is(err, ErrNoUpdateFields):
-			problem.Write(c, problem.Validation, "Provide at least one field to update.", problem.Violation{In: "body", Name: "request", Code: "required", Detail: "provide at least one of: name, is_outdoor, is_public, is_location_public"})
-		case errors.Is(err, ErrLocationRequiresPublic):
-			problem.Write(c, problem.Validation, "Location sharing requires a public device.", problem.Violation{In: "body", Name: "is_location_public", Code: "requires", Detail: "is_location_public requires is_public to be true"})
-		case errors.Is(err, ErrDeviceNotFound):
-			problem.Write(c, problem.NotFound, "Device not found.")
-		default:
-			_ = c.Error(err)
-			problem.Write(c, problem.Internal, "Failed to update the device.")
-		}
+		writeError(c, err, "Failed to update the device.")
 		return
 	}
 
@@ -230,12 +209,7 @@ func (h *Handler) RotateKey(c *gin.Context) {
 
 	rotated, err := h.service.RotateKey(c.Request.Context(), middleware.UserID(c), id)
 	if err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			problem.Write(c, problem.NotFound, "Device not found.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to replace the device key.")
+		writeError(c, err, "Failed to replace the device key.")
 		return
 	}
 
@@ -269,16 +243,26 @@ func (h *Handler) Delete(c *gin.Context) {
 	}
 
 	if err := h.service.Delete(c.Request.Context(), middleware.UserID(c), id); err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			problem.Write(c, problem.NotFound, "Device not found.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to delete the device.")
+		writeError(c, err, "Failed to delete the device.")
 		return
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// writeError maps a service error to its problem response; anything
+// unexpected becomes a 500 with fallback as the detail.
+func writeError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, owner.ErrDeviceNotFound):
+		problem.Write(c, problem.NotFound, "Device not found.")
+	case errors.Is(err, ErrNoUpdateFields):
+		problem.Write(c, problem.Validation, "Provide at least one field to update.", problem.Violation{In: "body", Name: "request", Code: "required", Detail: "provide at least one of: name, is_outdoor, is_public, is_location_public"})
+	case errors.Is(err, ErrLocationRequiresPublic):
+		problem.Write(c, problem.Validation, "Location sharing requires a public device.", problem.Violation{In: "body", Name: "is_location_public", Code: "requires", Detail: "is_location_public requires is_public to be true"})
+	default:
+		problem.Fail(c, err, fallback)
+	}
 }
 
 type devicePath struct {

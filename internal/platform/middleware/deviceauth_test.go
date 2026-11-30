@@ -17,9 +17,9 @@ type authenticatorStub struct {
 	version string
 }
 
-func (a *authenticatorStub) AuthenticateDevice(_ context.Context, _, _, version string) (uuid.UUID, error) {
+func (a *authenticatorStub) AuthenticateDevice(_ context.Context, _, _, version string) (uuid.UUID, bool, error) {
 	a.version = version
-	return a.id, a.err
+	return a.id, a.id != uuid.Nil, a.err
 }
 
 func serveDeviceAuth(t *testing.T, auth DeviceAuthenticator, headers map[string]string) (*httptest.ResponseRecorder, uuid.UUID) {
@@ -48,7 +48,7 @@ func TestDeviceAuthRequiresHeaders(t *testing.T) {
 }
 
 func TestDeviceAuthRejectsInvalidCredentials(t *testing.T) {
-	auth := &authenticatorStub{err: ErrInvalidDeviceCredentials}
+	auth := &authenticatorStub{}
 	w, _ := serveDeviceAuth(t, auth, map[string]string{HeaderDeviceID: "dev_1", HeaderDeviceKey: "sk_1"})
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d", w.Code)
