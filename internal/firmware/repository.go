@@ -35,8 +35,13 @@ type Repository interface {
 	LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent.OtaJob, error)
 	// LatestJobs returns the newest job per device (release loaded).
 	LatestJobs(ctx context.Context, deviceIDs []uuid.UUID) (map[uuid.UUID]*ent.OtaJob, error)
+	// CreateJob stores an approved job. A device that already has a job in
+	// flight makes it fail with an ent constraint error.
 	CreateJob(ctx context.Context, deviceID, releaseID uuid.UUID, approvedBy string) (*ent.OtaJob, error)
-	UpdateJob(ctx context.Context, id uuid.UUID, update JobUpdate) (*ent.OtaJob, error)
+	// UpdateJob applies update only while the job's status is one of from, so
+	// a concurrent change can't be overwritten. Otherwise it returns an
+	// ent.NotFoundError.
+	UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.Status, update JobUpdate) (*ent.OtaJob, error)
 }
 
 type entRepository struct {
@@ -118,8 +123,8 @@ func (r *entRepository) CreateJob(ctx context.Context, deviceID, releaseID uuid.
 	return r.client.OtaJob.Query().Where(otajob.ID(job.ID)).WithRelease().Only(ctx)
 }
 
-func (r *entRepository) UpdateJob(ctx context.Context, id uuid.UUID, update JobUpdate) (*ent.OtaJob, error) {
-	builder := r.client.OtaJob.UpdateOneID(id)
+func (r *entRepository) UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.Status, update JobUpdate) (*ent.OtaJob, error) {
+	builder := r.client.OtaJob.UpdateOneID(id).Where(otajob.StatusIn(from...))
 	if update.Status != nil {
 		builder.SetStatus(*update.Status)
 	}

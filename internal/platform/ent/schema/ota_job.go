@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -76,5 +77,11 @@ func (OtaJob) Indexes() []ent.Index {
 	return []ent.Index{
 		// The latest job per device drives the device's OTA status.
 		index.Fields("device_id", "created_at"),
+		// A device has at most one job in flight, so concurrent approvals
+		// can't both start an update.
+		index.Fields("device_id").
+			Unique().
+			Annotations(entsql.IndexWhere("status IN ('approved', 'downloading', 'installing')")).
+			StorageKey("otajob_device_id_active"),
 	}
 }
