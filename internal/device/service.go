@@ -34,7 +34,7 @@ const (
 )
 
 // OtaSummarizer reports the firmware-update state of devices for listings.
-// Implemented by firmware.Service; optional.
+// Implemented by firmware.Service.
 type OtaSummarizer interface {
 	SummarizeOta(ctx context.Context, devices []*ent.Device) (map[uuid.UUID]OtaSummary, error)
 }
@@ -45,14 +45,10 @@ type Service struct {
 	ota  OtaSummarizer
 }
 
-// NewService creates a new device service.
-func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
-}
-
-// SetOtaSummarizer enables the per-device "ota" summary in listings.
-func (s *Service) SetOtaSummarizer(ota OtaSummarizer) {
-	s.ota = ota
+// NewService creates a new device service. ota fills in the per-device
+// "ota" summary in listings; nil leaves it out.
+func NewService(repo Repository, ota OtaSummarizer) *Service {
+	return &Service{repo: repo, ota: ota}
 }
 
 // Create registers a new device, generating its public device_id and secret

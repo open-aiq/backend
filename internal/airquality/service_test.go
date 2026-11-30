@@ -32,13 +32,14 @@ func (r mapRepositoryStub) LatestPublicMapReadings(context.Context) ([]PublicMap
 }
 
 func TestGetPublicMapDevicesAssignsStatusAndFields(t *testing.T) {
-	now := time.Now()
+	now := time.Unix(1_800_000_000, 0)
 	onlineID := uuid.New()
 	offlineID := uuid.New()
 	service := NewService(mapRepositoryStub{rows: []PublicMapReading{
 		{ID: onlineID, Name: "Current", AQI: 42, PM25: 8.5, Lat: 24.8, Lon: 67.0, MeasuredAt: now.Add(-5 * time.Minute)},
 		{ID: offlineID, Name: "Stale", AQI: 130, IsOutdoor: true, MeasuredAt: now.Add(-21 * time.Minute)},
 	}})
+	service.now = func() time.Time { return now }
 
 	devices, err := service.GetPublicMapDevices(context.Background())
 	if err != nil {

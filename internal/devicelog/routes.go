@@ -1,17 +1,14 @@
 package devicelog
 
-import (
-	"github.com/gin-gonic/gin"
-
-	"go-aiq-backend/internal/platform/middleware"
-)
+import "github.com/gin-gonic/gin"
 
 // RegisterRoutes registers owner (Clerk-authenticated) log routes.
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.GET("/devices/:id/logs", h.List)
 }
 
-// RegisterDeviceRoutes registers the device log upload route.
-func (h *Handler) RegisterDeviceRoutes(rg *gin.RouterGroup, auth middleware.DeviceAuthenticator) {
-	rg.POST("/device/logs", middleware.DeviceAuth(auth), h.Upload)
+// RegisterDeviceRoutes registers the device log upload route, behind
+// deviceAuth (middleware.DeviceAuth).
+func (h *Handler) RegisterDeviceRoutes(rg *gin.RouterGroup, deviceAuth gin.HandlerFunc) {
+	rg.POST("/device/logs", deviceAuth, h.Upload)
 }

@@ -57,7 +57,7 @@ func (h *Handler) Publish(c *gin.Context) {
 		writeError(c, err, "Failed to publish the release.")
 		return
 	}
-	c.IndentedJSON(http.StatusCreated, ReleaseResponse{Data: *release})
+	c.JSON(http.StatusCreated, ReleaseResponse{Data: *release})
 }
 
 // DeviceOta godoc
@@ -90,7 +90,7 @@ func (h *Handler) DeviceOta(c *gin.Context) {
 		writeError(c, err, "Failed to get the update state.")
 		return
 	}
-	c.IndentedJSON(http.StatusOK, DeviceOtaResponse{Data: *state})
+	c.JSON(http.StatusOK, DeviceOtaResponse{Data: *state})
 }
 
 // Approve godoc
@@ -134,7 +134,7 @@ func (h *Handler) Approve(c *gin.Context) {
 		writeError(c, err, "Failed to approve the update.")
 		return
 	}
-	c.IndentedJSON(http.StatusOK, JobResponse{Data: *job})
+	c.JSON(http.StatusOK, JobResponse{Data: *job})
 }
 
 // Cancel godoc
@@ -168,7 +168,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 		writeError(c, err, "Failed to cancel the update.")
 		return
 	}
-	c.IndentedJSON(http.StatusOK, JobResponse{Data: *job})
+	c.JSON(http.StatusOK, JobResponse{Data: *job})
 }
 
 // DeviceCheck godoc

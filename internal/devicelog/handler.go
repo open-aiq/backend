@@ -90,11 +90,7 @@ func (h *Handler) List(c *gin.Context) {
 		return
 	}
 	var query ListQuery
-	if err := c.ShouldBindQuery(&query); err != nil {
-		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "query", Code: "invalid_type", Detail: "limit and before must be integers"})
-		return
-	}
-	if !input.Validate(c, "query", &query) {
+	if !input.BindQuery(c, &query) {
 		return
 	}
 	logs, next, err := h.service.List(c.Request.Context(), middleware.UserID(c), id, query)
@@ -102,7 +98,7 @@ func (h *Handler) List(c *gin.Context) {
 		writeError(c, err, "Failed to list the device logs.")
 		return
 	}
-	c.IndentedJSON(http.StatusOK, ListResponse{Data: logs, NextBefore: next})
+	c.JSON(http.StatusOK, ListResponse{Data: logs, NextBefore: next})
 }
 
 // writeError maps a service error to its problem response; anything

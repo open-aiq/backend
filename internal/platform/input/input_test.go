@@ -113,3 +113,32 @@ func contextFor(method, target, body, contentType string) (*gin.Context, *httpte
 	}
 	return c, recorder
 }
+
+func TestBindQuery(t *testing.T) {
+	type query struct {
+		Level string `form:"level" mod:"trim" validate:"omitempty,oneof=warn error"`
+		Limit int    `form:"limit" validate:"omitempty,lte=10"`
+	}
+	tests := []struct {
+		target string
+		ok     bool
+	}{
+		{"/logs?level=%20warn%20&limit=5", true},
+		{"/logs?limit=abc", false},
+		{"/logs?limit=11", false},
+		{"/logs?level=info", false},
+	}
+	for _, tt := range tests {
+		c, recorder := contextFor(http.MethodGet, tt.target, "", "")
+		var q query
+		if got := BindQuery(c, &q); got != tt.ok {
+			t.Errorf("%s: ok = %v, want %v", tt.target, got, tt.ok)
+		}
+		if !tt.ok && recorder.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: status = %d", tt.target, recorder.Code)
+		}
+		if tt.ok && q.Level != "warn" {
+			t.Errorf("%s: level = %q", tt.target, q.Level)
+		}
+	}
+}

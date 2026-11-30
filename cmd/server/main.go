@@ -63,24 +63,21 @@ func main() {
 	defer client.Close()
 
 	// Wire up the air quality domain (aggregated reads over device readings).
-	handler := airquality.NewHandler(airquality.NewService(airquality.NewEntRepository(client)))
-
-	// Wire up the device domain. Its service doubles as the authenticator for
-	// device data uploads.
-	deviceService := device.NewService(device.NewEntRepository(client))
-	deviceHandler := device.NewHandler(deviceService)
-
-	// Wire up the device reading domain (data ingestion).
-	readingHandler := devicereading.NewHandler(
-		devicereading.NewService(devicereading.NewEntRepository(client)),
-		deviceService,
-	)
+	airQualityHandler := airquality.NewHandler(airquality.NewService(airquality.NewEntRepository(client)))
 
 	// Wire up firmware releases and owner-approved OTA updates. The firmware
 	// service also supplies the "ota" badge state in device listings.
 	firmwareService := firmware.NewService(firmware.NewEntRepository(client))
-	deviceService.SetOtaSummarizer(firmwareService)
 	firmwareHandler := firmware.NewHandler(firmwareService)
+
+	// Wire up the device domain. Its service also authenticates the requests
+	// physical devices make, through one shared middleware.
+	deviceService := device.NewService(device.NewEntRepository(client), firmwareService)
+	deviceHandler := device.NewHandler(deviceService)
+	deviceAuth := middleware.DeviceAuth(deviceService)
+
+	// Wire up the device reading domain (data ingestion).
+	readingHandler := devicereading.NewHandler(devicereading.NewService(devicereading.NewEntRepository(client)))
 
 	// Wire up account deletion: it removes the user's devices (their readings,
 	// logs and OTA jobs cascade), then the Clerk user.
@@ -126,17 +123,17 @@ func main() {
 	api := r.Group("/api/v1")
 	authenticated := api.Group("")
 	authenticated.Use(middleware.ClerkAuth(cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients))
-	handler.RegisterRoutes(authenticated)
+	airQualityHandler.RegisterRoutes(authenticated)
 	deviceHandler.RegisterRoutes(authenticated)
 	firmwareHandler.RegisterRoutes(authenticated)
 	logHandler.RegisterRoutes(authenticated)
 	accountHandler.RegisterRoutes(authenticated)
 	deviceHandler.RegisterPublicRoutes(api)
-	handler.RegisterPublicRoutes(api)
-	readingHandler.RegisterRoutes(api)
-	firmwareHandler.RegisterDeviceRoutes(api, deviceService)
+	airQualityHandler.RegisterPublicRoutes(api)
+	readingHandler.RegisterRoutes(api, deviceAuth)
+	firmwareHandler.RegisterDeviceRoutes(api, deviceAuth)
 	firmwareHandler.RegisterPublishRoutes(api, cfg.FirmwarePublishToken)
-	logHandler.RegisterDeviceRoutes(api, deviceService)
+	logHandler.RegisterDeviceRoutes(api, deviceAuth)
 
 	srv := &http.Server{
 		Addr:    cfg.Addr(),

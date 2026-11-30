@@ -57,7 +57,7 @@ func (r *deviceRepositoryStub) SetFirmwareVersion(_ context.Context, _ uuid.UUID
 func TestUpdateMakingPrivateResetsLocationConsent(t *testing.T) {
 	repo := &deviceRepositoryStub{}
 	value := false
-	_, err := NewService(repo).Update(context.Background(), "owner", uuid.New(), UpdateDeviceRequest{IsPublic: &value})
+	_, err := NewService(repo, nil).Update(context.Background(), "owner", uuid.New(), UpdateDeviceRequest{IsPublic: &value})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestUpdateMakingPrivateResetsLocationConsent(t *testing.T) {
 func TestUpdateRejectsLocationConsentForPrivateDevice(t *testing.T) {
 	repo := &deviceRepositoryStub{existing: &ent.Device{IsPublic: false}}
 	value := true
-	_, err := NewService(repo).Update(context.Background(), "owner", uuid.New(), UpdateDeviceRequest{IsLocationPublic: &value})
+	_, err := NewService(repo, nil).Update(context.Background(), "owner", uuid.New(), UpdateDeviceRequest{IsLocationPublic: &value})
 	if err != ErrLocationRequiresPublic {
 		t.Fatalf("got %v, want %v", err, ErrLocationRequiresPublic)
 	}
@@ -78,7 +78,7 @@ func TestUpdateRejectsLocationConsentForPrivateDevice(t *testing.T) {
 func TestUpdateAllowsLocationConsentForExistingPublicDevice(t *testing.T) {
 	repo := &deviceRepositoryStub{existing: &ent.Device{IsPublic: true}}
 	value := true
-	_, err := NewService(repo).Update(context.Background(), "owner", uuid.New(), UpdateDeviceRequest{IsLocationPublic: &value})
+	_, err := NewService(repo, nil).Update(context.Background(), "owner", uuid.New(), UpdateDeviceRequest{IsLocationPublic: &value})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestUpdateAllowsLocationConsentForExistingPublicDevice(t *testing.T) {
 func TestAuthenticateDeviceRecordsChangedFirmwareVersion(t *testing.T) {
 	old := "0.1.0"
 	repo := &deviceRepositoryStub{byDeviceID: &ent.Device{ID: uuid.New(), DeviceKey: hashDeviceKey("sk_good"), FirmwareVersion: &old}}
-	service := NewService(repo)
+	service := NewService(repo, nil)
 
 	id, ok, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", "0.2.0")
 	if err != nil || !ok || id != repo.byDeviceID.ID {
@@ -113,13 +113,13 @@ func TestAuthenticateDeviceRecordsChangedFirmwareVersion(t *testing.T) {
 
 func TestAuthenticateDeviceRejectsBadCredentials(t *testing.T) {
 	repo := &deviceRepositoryStub{byDeviceID: &ent.Device{ID: uuid.New(), DeviceKey: hashDeviceKey("sk_good")}}
-	if _, ok, err := NewService(repo).AuthenticateDevice(context.Background(), "dev_1", "sk_bad", "0.2.0"); ok || err != nil {
+	if _, ok, err := NewService(repo, nil).AuthenticateDevice(context.Background(), "dev_1", "sk_bad", "0.2.0"); ok || err != nil {
 		t.Fatalf("wrong key: ok = %v, err = %v", ok, err)
 	}
 	if repo.firmwareWrites != 0 {
 		t.Fatal("firmware version must not be recorded for a rejected device")
 	}
-	if _, ok, err := NewService(&deviceRepositoryStub{}).AuthenticateDevice(context.Background(), "dev_x", "sk", ""); ok || err != nil {
+	if _, ok, err := NewService(&deviceRepositoryStub{}, nil).AuthenticateDevice(context.Background(), "dev_x", "sk", ""); ok || err != nil {
 		t.Fatalf("unknown device: ok = %v, err = %v", ok, err)
 	}
 }

@@ -1,16 +1,9 @@
 package devicereading
 
-import (
-	"github.com/gin-gonic/gin"
+import "github.com/gin-gonic/gin"
 
-	"go-aiq-backend/internal/platform/middleware"
-)
-
-// RegisterRoutes registers device reading routes on the given router group.
-func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
-	data := rg.Group("/data")
-	data.Use(middleware.DeviceAuth(h.auth))
-	{
-		data.POST("", h.Upload)
-	}
+// RegisterRoutes registers the reading upload route, behind deviceAuth
+// (middleware.DeviceAuth).
+func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, deviceAuth gin.HandlerFunc) {
+	rg.POST("/data", deviceAuth, h.Upload)
 }

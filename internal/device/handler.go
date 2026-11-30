@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 	"go-aiq-backend/internal/platform/input"
 	"go-aiq-backend/internal/platform/middleware"
 	"go-aiq-backend/internal/platform/owner"
@@ -59,7 +58,7 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 
-	c.IndentedJSON(http.StatusCreated, CreateDeviceResponse{Data: *created})
+	c.JSON(http.StatusCreated, CreateDeviceResponse{Data: *created})
 }
 
 // List godoc
@@ -86,7 +85,7 @@ func (h *Handler) List(c *gin.Context) {
 		return
 	}
 
-	c.IndentedJSON(http.StatusOK, ListDevicesResponse{Data: devices})
+	c.JSON(http.StatusOK, ListDevicesResponse{Data: devices})
 }
 
 // ListPublic godoc
@@ -106,7 +105,7 @@ func (h *Handler) ListPublic(c *gin.Context) {
 		writeError(c, err, "Failed to list the public devices.")
 		return
 	}
-	c.IndentedJSON(http.StatusOK, ListPublicDevicesResponse{Data: devices})
+	c.JSON(http.StatusOK, ListPublicDevicesResponse{Data: devices})
 }
 
 // GetPublic godoc
@@ -123,7 +122,7 @@ func (h *Handler) GetPublic(c *gin.Context) {
 	if !input.RejectUnknownQuery(c) {
 		return
 	}
-	id, ok := deviceID(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -132,7 +131,7 @@ func (h *Handler) GetPublic(c *gin.Context) {
 		writeError(c, err, "Failed to get the public device.")
 		return
 	}
-	c.IndentedJSON(http.StatusOK, PublicDeviceResponse{Data: *publicDevice})
+	c.JSON(http.StatusOK, PublicDeviceResponse{Data: *publicDevice})
 }
 
 // Update godoc
@@ -161,7 +160,7 @@ func (h *Handler) Update(c *gin.Context) {
 	if !input.RejectUnknownQuery(c) {
 		return
 	}
-	id, ok := deviceID(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -177,7 +176,7 @@ func (h *Handler) Update(c *gin.Context) {
 		return
 	}
 
-	c.IndentedJSON(http.StatusOK, UpdateDeviceResponse{Data: *updated})
+	c.JSON(http.StatusOK, UpdateDeviceResponse{Data: *updated})
 }
 
 // RotateKey godoc
@@ -202,7 +201,7 @@ func (h *Handler) RotateKey(c *gin.Context) {
 	if !input.RejectUnknownQuery(c) {
 		return
 	}
-	id, ok := deviceID(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -213,7 +212,7 @@ func (h *Handler) RotateKey(c *gin.Context) {
 		return
 	}
 
-	c.IndentedJSON(http.StatusOK, RotateKeyResponse{Data: *rotated})
+	c.JSON(http.StatusOK, RotateKeyResponse{Data: *rotated})
 }
 
 // Delete godoc
@@ -237,7 +236,7 @@ func (h *Handler) Delete(c *gin.Context) {
 	if !input.RejectUnknownQuery(c) {
 		return
 	}
-	id, ok := deviceID(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -263,21 +262,4 @@ func writeError(c *gin.Context, err error, fallback string) {
 	default:
 		problem.Fail(c, err, fallback)
 	}
-}
-
-type devicePath struct {
-	ID string `uri:"id" validate:"required,uuid4"`
-}
-
-func deviceID(c *gin.Context) (uuid.UUID, bool) {
-	params := devicePath{ID: c.Param("id")}
-	if !input.Validate(c, "path", &params) {
-		return uuid.Nil, false
-	}
-	id, err := uuid.Parse(params.ID)
-	if err != nil {
-		problem.Write(c, problem.Validation, "One or more path parameters are invalid.", problem.Violation{In: "path", Name: "id", Code: "format", Detail: "id must be a UUIDv4"})
-		return uuid.Nil, false
-	}
-	return id, true
 }

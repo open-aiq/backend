@@ -19,9 +19,10 @@ func (h *Handler) RegisterPublishRoutes(rg *gin.RouterGroup, publishToken string
 	rg.POST("/firmware/releases", middleware.StaticBearer(publishToken), h.Publish)
 }
 
-// RegisterDeviceRoutes registers routes called by physical devices.
-func (h *Handler) RegisterDeviceRoutes(rg *gin.RouterGroup, auth middleware.DeviceAuthenticator) {
-	device := rg.Group("/device/ota", middleware.DeviceAuth(auth))
+// RegisterDeviceRoutes registers routes called by physical devices, behind
+// deviceAuth (middleware.DeviceAuth).
+func (h *Handler) RegisterDeviceRoutes(rg *gin.RouterGroup, deviceAuth gin.HandlerFunc) {
+	device := rg.Group("/device/ota", deviceAuth)
 	device.GET("", h.DeviceCheck)
 	device.POST("/status", h.DeviceReport)
 }

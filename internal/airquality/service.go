@@ -25,11 +25,12 @@ const (
 // Service handles air quality business logic.
 type Service struct {
 	repo Repository
+	now  func() time.Time
 }
 
 // NewService creates a new air quality service.
 func NewService(repo Repository) *Service {
-	return &Service{repo: repo}
+	return &Service{repo: repo, now: time.Now}
 }
 
 // GetCurrent returns metrics averaged over the last hour, the device status
@@ -55,12 +56,13 @@ func (s *Service) GetCurrent(ctx context.Context, deviceID *uuid.UUID, scope Sco
 		return nil, ErrNoData
 	}
 
+	now := s.now()
 	status := StatusOnline
-	if time.Since(*lastSeen) > offlineThreshold {
+	if now.Sub(*lastSeen) > offlineThreshold {
 		status = StatusOffline
 	}
 
-	metrics, count, err := s.repo.AverageSince(ctx, time.Now().Add(-currentWindow), deviceID, scope)
+	metrics, count, err := s.repo.AverageSince(ctx, now.Add(-currentWindow), deviceID, scope)
 	if err != nil {
 		return nil, fmt.Errorf("get current: %w", err)
 	}
@@ -87,10 +89,11 @@ func (s *Service) GetPublicMapDevices(ctx context.Context) ([]PublicMapDevice, e
 	if err != nil {
 		return nil, fmt.Errorf("get public map devices: %w", err)
 	}
+	now := s.now()
 	devices := make([]PublicMapDevice, 0, len(rows))
 	for _, row := range rows {
 		status := StatusOnline
-		if time.Since(row.MeasuredAt) > offlineThreshold {
+		if now.Sub(row.MeasuredAt) > offlineThreshold {
 			status = StatusOffline
 		}
 		devices = append(devices, PublicMapDevice{
@@ -156,7 +159,7 @@ func (s *Service) GetHistorical(ctx context.Context, timeline string, deviceID *
 			return nil, owner.ErrDeviceNotFound
 		}
 	}
-	now := time.Now()
+	now := s.now()
 	ts, err := spec(timeline, now)
 	if err != nil {
 		return nil, err

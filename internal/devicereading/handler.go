@@ -13,13 +13,11 @@ import (
 // Handler holds dependencies for device reading HTTP handlers.
 type Handler struct {
 	service *Service
-	auth    middleware.DeviceAuthenticator
 }
 
-// NewHandler creates a new device reading handler. auth authenticates uploads
-// (implemented by device.Service; wired in main.go).
-func NewHandler(service *Service, auth middleware.DeviceAuthenticator) *Handler {
-	return &Handler{service: service, auth: auth}
+// NewHandler creates a new device reading handler.
+func NewHandler(service *Service) *Handler {
+	return &Handler{service: service}
 }
 
 // Upload godoc
@@ -61,5 +59,5 @@ func (h *Handler) Upload(c *gin.Context) {
 		return
 	}
 
-	c.IndentedJSON(http.StatusCreated, UploadResponse{Data: *created})
+	c.JSON(http.StatusCreated, UploadResponse{Data: *created})
 }
