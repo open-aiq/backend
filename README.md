@@ -36,10 +36,13 @@ cp .env.example .env
 See [`.env.example`](.env.example) for the full list of variables, with example
 values and descriptions. It's the single source of truth for configuration.
 
-One to know about before you deploy: `TRUSTED_PROXIES` lists the reverse proxies
-whose `X-Forwarded-For` header we believe when working out a client's IP. Leave
-it empty for local development. Behind a proxy (Render's, for example), set it
-to the proxy's addresses, or every visitor will look like the proxy in the logs.
+One to know about before you deploy: the client IP in the request logs and the
+per-IP rate limits comes from Cloudflare's `CF-Connecting-IP` header, which
+Cloudflare sets to the visitor's address on every request. Production runs on
+Render behind Cloudflare, so `TRUSTED_PROXIES` stays empty there. If you run the
+API behind some other proxy, list that proxy's addresses in `TRUSTED_PROXIES` so
+the API believes its `X-Forwarded-For` header; otherwise every visitor looks like the
+proxy.
 
 > The `.env` file is git-ignored. Never commit real credentials — keep `.env.example` as the shared template.
 
