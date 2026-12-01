@@ -10,8 +10,11 @@ RUN go mod download
 
 COPY . .
 
-ARG VERSION=docker
-RUN CGO_ENABLED=0 GOOS=linux go build \
+# Release commits on the deploy branch write VERSION (scripts/release.sh), so
+# Render's build reports the release. A VERSION build arg still wins.
+ARG VERSION=
+RUN VERSION="${VERSION:-$(cat VERSION 2>/dev/null || echo docker)}" && \
+    CGO_ENABLED=0 GOOS=linux go build \
     -ldflags "-X main.version=${VERSION}" \
     -o /out/server ./cmd/server
 

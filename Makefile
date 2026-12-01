@@ -25,7 +25,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:lint ci\:test ci\:build swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -78,6 +78,28 @@ verify:
 	@$(MAKE) --no-print-directory format:check
 	@$(MAKE) --no-print-directory lint:check
 	@$(MAKE) --no-print-directory test
+
+## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:lint, ci:test, ci:build
+ci:
+	@$(MAKE) --no-print-directory ci:format
+	@$(MAKE) --no-print-directory ci:lint
+	@$(MAKE) --no-print-directory ci:test
+	@$(MAKE) --no-print-directory ci:build
+
+## ci:format: CI step: check Go formatting
+ci\:format:
+	@$(MAKE) --no-print-directory format:check
+
+## ci:lint: CI step: run go vet
+ci\:lint:
+	@$(MAKE) --no-print-directory lint:check
+
+## ci:test: CI step: run the Go tests
+ci\:test: test
+
+## ci:build: CI step: compile every package
+ci\:build:
+	go build ./...
 
 ## swagger:gen: Generate swagger docs
 swagger\:gen:
@@ -235,7 +257,9 @@ db\:logs:
 db\:shell: require-database-url
 	@$(ENGINE) exec -it $(CONTAINER) psql -d "$(DATABASE_URL)"
 
-## release: Build, tag, and publish — make release [version=major|minor|patch|1.2.3|1.2.3-rc.1]
+## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]
 release:
-	@RELEASE_BRANCH="$(RELEASE_BRANCH)" RELEASE_VERSION="$(version)" DIST="$(DIST)" BINARY="$(BINARY)" PLATFORMS="$(PLATFORMS)" \
+	@RELEASE_BRANCH="$(RELEASE_BRANCH)" RELEASE_VERSION="$(version)" RELEASE_INFO="$(info)" RELEASE_COMMIT="$(commit)" BINARY="$(BINARY)" PLATFORMS="$(PLATFORMS)" \
 		bash scripts/release.sh
+
+include scripts/cd.mk

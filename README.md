@@ -108,25 +108,53 @@ The backend follows a hybrid domain-driven + hexagonal design.
 
 ## Releases
 
-Releases follow [SemVer](https://semver.org) with a `v` prefix (e.g. `v0.1.0`) and
-are cut **only from `main`**. A new major or minor version has to be listed in the
-docs [version registry](https://docs.air-iq.net/versions.json) first.
+`main` only takes PRs, and nothing on it ships by itself. A release is a
+branch: `make release` cuts `release/vX.Y.Z`, and merging its PR into `deploy`
+ships it.
 
+```sh
+make release version=patch info="Rate limits"
+make release version=0.4.7 info="Rate limits" commit=abc1234   # an older commit on main
 ```
-make release
-```
 
-This prompts for a bump type (**major/minor/patch**) or an exact semantic
-version, computes the next version from the latest tag, and — after you confirm — builds version-stamped binaries for
-`linux/amd64`, `linux/arm64`, and `darwin/arm64`, assembles a deploy bundle plus the
-OpenAPI spec and `SHA256SUMS`, tags the commit, and publishes a GitHub release with
-auto-generated notes and the artifacts attached. Finally it starts a docs deploy
-so the release shows up on docs.air-iq.net.
+Everything is built on your Mac:
 
-It runs locally and requires an authenticated [`gh`](https://cli.github.com) CLI.
-The logic lives in [`scripts/release.sh`](scripts/release.sh).
-To bypass the version prompt, run `make release version=1.4.0`. A leading `v` and prerelease
-suffixes such as `1.4.0-rc.1` are accepted.
+1. **Checks.** You're on `main`, the commit is on `origin/main` and holds
+   everything already on `deploy`, the version is new and higher, and its
+   major.minor is in the docs
+   [version registry](https://docs.air-iq.net/versions.json). A new major or
+   minor has to be registered there first. `info` is the 1-3 word label on the
+   releases page.
+2. **A release branch.** A temporary worktree at that commit, on
+   `release/vX.Y.Z`, with `deploy` merged in so the PR merges cleanly. Your
+   checkout and its uncommitted work aren't touched.
+3. **Build.** `VERSION` gets the new version (the Dockerfile reads it, so the server reports its release), then `make ci`, then version-stamped binaries for `linux/amd64`, `linux/arm64` and `darwin/arm64`, a deploy bundle and the OpenAPI spec.
+4. **Tag and draft.** One commit, `Release vX.Y.Z: <info>`, and an annotated
+   tag. Branch and tag are pushed together, and a draft GitHub release gets
+   the files plus `SHA256SUMS`.
+
+Actions then opens the PR into `deploy`, and its `release-guard` check makes
+sure it's a clean release. Merge it with **Create a merge commit**: that
+publishes the release, Render deploys it (it watches the `deploy` branch, so a merge is all it needs; roll back with Render's Rollback), and tells the docs site, which lists the release
+with its label. To drop a release, close the PR instead; the tag stays, so the
+next release takes a higher version.
+
+Every stage runs through make, so Actions and your Mac run the same
+thing. `make ci` is what every PR into `main` has to pass
+(`make ci:<step>` runs one step), and `make release` runs it too. After
+the tag, Actions runs the `make cd:*` targets from
+[`scripts/cd.mk`](scripts/cd.mk); `make help` lists them.
+
+Once a release ships, Actions merges `deploy` back into `main`
+(`make cd:backmerge`), so `main` has the release commit and the next
+release merges cleanly. Its message carries `[skip ci]`, so CI doesn't run
+again on code it already checked.
+
+`DRY_RUN=1 make release ...` runs every step up to the tag, then throws it
+away. [`scripts/release.sh`](scripts/release.sh) is the same in every Open AIQ
+repository; this one's settings and build steps are in
+[`scripts/release.config.sh`](scripts/release.config.sh). It needs an
+authenticated [`gh`](https://cli.github.com) CLI.
 
 ## API Documentation
 
