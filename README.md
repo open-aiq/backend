@@ -1,14 +1,15 @@
-# AIQ Backend API
+# Open AIQ Backend
 
-Air quality monitoring API built with Go, Gin, and Ent (PostgreSQL).
+The API behind Open AIQ: it stores your monitors' readings and logs, and runs
+firmware updates. It's built with Go, Gin, and Ent on PostgreSQL.
 
-> **Documentation:** See the [unified Open AIQ documentation](https://open-aiq.github.io/docs/) for system architecture, device guides, shared contracts, and the generated API reference. This README remains the source of truth for backend setup and commands.
+> **Documentation:** The [Open AIQ docs](https://docs.air-iq.net) cover the system architecture, device guides, shared contracts, and the generated API reference. This README is the source of truth for backend setup and commands.
 
 ## Prerequisites
 
-- Go 1.26+
-- Docker (for PostgreSQL)
-- [`air`](https://github.com/air-verse/air) and [`swag`](https://github.com/swaggo/swag) for live reload and Swagger generation (only needed for `make dev` / `make swagger:gen`)
+- Go 1.26+ (the Makefile pins the exact toolchain)
+- [Podman](https://podman.io) for the local PostgreSQL container. Docker works too: add `ENGINE=docker` to the `make` command.
+- Run `make init` once. It installs the pinned tools (`air`, `swag`, `atlas`, `hl`) into `.tools/`.
 
 ## Commands
 
@@ -32,14 +33,14 @@ Get started by copying the template:
 cp .env.example .env
 ```
 
-See [`.env.example`](.env.example) for the full list of variables, their defaults,
-and descriptions — it is the single source of truth for configuration.
+See [`.env.example`](.env.example) for the full list of variables, with example
+values and descriptions. It's the single source of truth for configuration.
 
 > The `.env` file is git-ignored. Never commit real credentials — keep `.env.example` as the shared template.
 
 ## Database
 
-PostgreSQL runs in a Docker container whose user, password, database, and port are
+PostgreSQL runs in a container whose user, password, database, and port are
 derived from `DATABASE_URL` in your `.env`, so there's nothing to configure twice.
 Start it and manage it with the `db:*` targets in `make help`.
 
@@ -49,10 +50,19 @@ readable UTC filenames such as
 backups, run `make db:backups:clean`; it lists the files and asks for confirmation
 before deleting anything.
 
-The schema is managed with [Ent](https://entgo.io) and auto-migrated on startup, so
-no manual migration step is needed in development. After editing a schema in
-`internal/platform/ent/schema/`, regenerate the Ent client with `make orm:gen`
-(also run automatically by `make build`).
+The schema is defined with [Ent](https://entgo.io) and changed through versioned
+[Atlas](https://atlasgo.io) migrations in `internal/platform/migration/migrations/`.
+The server never changes the schema itself. After editing a schema in
+`internal/platform/ent/schema/`:
+
+1. Run `make orm:gen` to regenerate the Ent client (`make build` runs it too).
+2. Run `make migration:gen name=<description>` to write the migration. Atlas
+   starts a scratch PostgreSQL container for this, so Podman (or Docker) must be
+   running.
+3. Run `make migration:apply` to apply it to your local database.
+
+In production, the container's entrypoint (`scripts/docker-entrypoint.sh`)
+applies pending migrations before the server starts.
 
 ### Existing device ownership backfill
 
@@ -84,16 +94,15 @@ The backend follows a hybrid domain-driven + hexagonal design.
   and the Ent client/schema.
 - **Request flow:** `routes → handler → service → repository (interface) → DB`.
   Handlers never touch the DB directly; services depend on the repository
-  *interface*, so implementations (Ent-backed or in-memory mock) are swappable.
-  (Note: `airquality` currently uses a mock repository; `device` is Ent-backed.)
+  *interface*. Every domain is Ent-backed; tests swap in small stubs.
 - **Entrypoint:** `cmd/server/main.go` wires each domain's repository → service
   → handler and registers its routes.
 
 ## Releases
 
 Releases follow [SemVer](https://semver.org) with a `v` prefix (e.g. `v0.1.0`) and
-are cut **only from `main`**. `dev` is for integration; promote `dev` → `main`, then
-release from `main`.
+are cut **only from `main`**. A new major or minor version has to be listed in the
+docs [version registry](https://docs.air-iq.net/versions.json) first.
 
 ```
 make release
@@ -103,7 +112,8 @@ This prompts for a bump type (**major/minor/patch**) or an exact semantic
 version, computes the next version from the latest tag, and — after you confirm — builds version-stamped binaries for
 `linux/amd64`, `linux/arm64`, and `darwin/arm64`, assembles a deploy bundle plus the
 OpenAPI spec and `SHA256SUMS`, tags the commit, and publishes a GitHub release with
-auto-generated notes and the artifacts attached.
+auto-generated notes and the artifacts attached. Finally it starts a docs deploy
+so the release shows up on docs.air-iq.net.
 
 It runs locally and requires an authenticated [`gh`](https://cli.github.com) CLI.
 The logic lives in [`scripts/release.sh`](scripts/release.sh).

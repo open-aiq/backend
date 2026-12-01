@@ -2,7 +2,7 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "swag init -g cmd/server/main.go -o docs && go build -o bin/server ./cmd/server/"
+  cmd = "swag init -g cmd/server/main.go -o docs && go run ./cmd/problemgen -out docs/problems.json && go build -o bin/server ./cmd/server/"
   bin = "bin/server"
   delay = 1000
   exclude_dir = ["tmp", "bin", "docs", "vendor"]

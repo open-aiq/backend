@@ -17,7 +17,7 @@ import (
 type Device struct {
 	config `json:"-"`
 	// ID of the ent.
-	// Internal primary key; never exposed in API responses
+	// Primary key; the id used in API paths such as /devices/{id}
 	ID uuid.UUID `json:"id,omitempty"`
 	// Public device identifier, e.g. "dev_<uuid>"
 	DeviceID string `json:"device_id,omitempty"`

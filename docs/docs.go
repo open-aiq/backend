@@ -313,7 +313,7 @@ const docTemplate = `{
         },
         "/device/logs": {
             "post": {
-                "description": "Stores up to 50 important log entries (warnings, errors, boot, WiFi, OTA events) from the calling device. Limited to 20 uploads per device per hour.",
+                "description": "Stores up to 50 important log entries (warnings, errors, boot, Wi-Fi, OTA events) from the calling device. Limited to 20 uploads per device per hour.",
                 "consumes": [
                     "application/json"
                 ],
@@ -340,6 +340,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "Running firmware version",
+                        "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
                         "description": "Log batch",
                         "name": "request",
                         "in": "body",
@@ -354,6 +360,12 @@ const docTemplate = `{
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/devicelog.UploadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
                         }
                     },
                     "401": {
@@ -440,6 +452,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/problem.Problem"
                         }
                     },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -478,6 +496,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "Running firmware version",
+                        "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
                         "description": "Progress report",
                         "name": "request",
                         "in": "body",
@@ -494,6 +518,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/firmware.JobResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -508,6 +538,18 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -534,14 +576,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns all registered devices. Secret keys are never included.",
+                "description": "Returns the devices you own, newest first. Secret keys are never included.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Devices"
                 ],
-                "summary": "List all devices",
+                "summary": "List your devices",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1102,6 +1144,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/firmware.JobResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1116,6 +1164,18 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -1265,7 +1325,7 @@ const docTemplate = `{
         },
         "/firmware/releases": {
             "post": {
-                "description": "Registers an OTA image hosted at an HTTPS URL. Called by the device release pipeline with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.",
+                "description": "Registers an OTA image hosted at an HTTPS URL. Nothing calls it automatically: after a device release, register the image by hand with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1301,6 +1361,12 @@ const docTemplate = `{
                             "$ref": "#/definitions/firmware.ReleaseResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1309,6 +1375,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -1349,6 +1421,18 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/device.ListPublicDevicesResponse"
                         }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
                     }
                 }
             }
@@ -1386,6 +1470,12 @@ const docTemplate = `{
                     },
                     "422": {
                         "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -2153,7 +2243,7 @@ const docTemplate = `{
                 "provider": {
                     "type": "string",
                     "maxLength": 50,
-                    "example": "dht22"
+                    "example": "sht30"
                 },
                 "temperature": {
                     "type": "number",
@@ -2365,7 +2455,7 @@ const docTemplate = `{
                 "url": {
                     "type": "string",
                     "maxLength": 2048,
-                    "example": "https://github.com/open-aiq/aqs-device/releases/download/v0.2.0/device_rust.bin"
+                    "example": "https://github.com/open-aiq/device/releases/download/v0.2.0/airmonitor-v0.2.0-sh1106-ota.bin"
                 },
                 "version": {
                     "type": "string",
@@ -2523,8 +2613,8 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "localhost:8080",
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
-	Title:            "Air Quality API",
-	Description:      "Air quality monitoring API",
+	Title:            "Open AIQ API",
+	Description:      "The Open AIQ backend: devices, their readings and logs, and firmware updates.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

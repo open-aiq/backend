@@ -32,9 +32,9 @@ import (
 // -ldflags "-X main.version=<tag>". Defaults to "dev" for local builds.
 var version = "dev"
 
-// @title Air Quality API
+// @title Open AIQ API
 // @version 1.0
-// @description Air quality monitoring API
+// @description The Open AIQ backend: devices, their readings and logs, and firmware updates.
 // @host localhost:8080
 // @BasePath /api/v1
 // @securityDefinitions.apikey BearerAuth
@@ -52,8 +52,9 @@ func main() {
 	}
 	clerk.SetKey(cfg.ClerkSecretKey)
 
-	// Connect to Postgres. Schema changes are applied out-of-band via versioned
-	// migrations (cmd/migrate / `make migrate-up`), never on startup.
+	// Connect to Postgres. The server never changes the schema: versioned
+	// migrations are applied by the container entrypoint before it starts
+	// (scripts/docker-entrypoint.sh), or locally with `make migration:apply`.
 	client, err := database.New(cfg)
 	if err != nil {
 		logger.Error("failed to connect to database", "error", err)
@@ -100,6 +101,8 @@ func main() {
 	// Schemes empty makes Swagger UI fall back to the browser's location.
 	docs.SwaggerInfo.Host = ""
 	docs.SwaggerInfo.Schemes = nil
+	// The spec needs a static version; the served one shows the running build.
+	docs.SwaggerInfo.Version = version
 
 	// HTTP router.
 	if cfg.IsProduction() {
@@ -122,7 +125,7 @@ func main() {
 
 	api := r.Group("/api/v1")
 	authenticated := api.Group("")
-	authenticated.Use(middleware.ClerkAuth(cfg.ClerkSecretKey, cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients))
+	authenticated.Use(middleware.ClerkAuth(cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients))
 	handler.RegisterRoutes(authenticated)
 	deviceHandler.RegisterRoutes(authenticated)
 	firmwareHandler.RegisterRoutes(authenticated)

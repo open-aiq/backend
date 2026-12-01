@@ -100,7 +100,7 @@ func (h *Handler) GetPublicMapDevices(c *gin.Context) {
 	devices, err := h.service.GetPublicMapDevices(c.Request.Context())
 	if err != nil {
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get public map devices.")
+		problem.Write(c, problem.Internal, "Failed to get the public map devices.")
 		return
 	}
 	c.Header("Cache-Control", "public, max-age=60, stale-while-revalidate=300")
@@ -123,7 +123,7 @@ func (h *Handler) respondCurrent(c *gin.Context, deviceID *uuid.UUID, scope Scop
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get current data.")
+		problem.Write(c, problem.Internal, "Failed to get the current readings.")
 		return
 	}
 
@@ -228,7 +228,7 @@ func (h *Handler) respondHistorical(c *gin.Context, deviceID *uuid.UUID, scope S
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get historical data.")
+		problem.Write(c, problem.Internal, "Failed to get the reading history.")
 		return
 	}
 
@@ -281,7 +281,7 @@ func (h *Handler) GetCustomRange(c *gin.Context) {
 	data, err := h.service.GetCustomRange(c.Request.Context(), start, end, Scope{OwnerID: middleware.UserID(c)})
 	if err != nil {
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get custom range data.")
+		problem.Write(c, problem.Internal, "Failed to get the readings for that date range.")
 		return
 	}
 

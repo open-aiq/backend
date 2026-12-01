@@ -14,14 +14,14 @@ func TestUploadRequestAcceptsZeroReadingsAndNormalizesProviders(t *testing.T) {
 	body := `{
 		"pms_data":{"pm1_0":0,"pm2_5":0,"pm10_0":0,"provider":"  pms5003  "},
 		"aqi":0,
-		"temperature_data":{"temperature":0,"humidity":0,"heat_index":0,"provider":" dht22 "}
+		"temperature_data":{"temperature":0,"humidity":0,"heat_index":0,"provider":" sht30 "}
 	}`
 	c, recorder := readingContext(body)
 	var request UploadRequest
 	if !input.BindJSON(c, &request) {
 		t.Fatalf("unexpected response: %d %s", recorder.Code, recorder.Body.String())
 	}
-	if request.PMSData.Provider != "pms5003" || request.TemperatureData.Provider != "dht22" {
+	if request.PMSData.Provider != "pms5003" || request.TemperatureData.Provider != "sht30" {
 		t.Fatalf("providers were not normalized: %+v", request)
 	}
 }
@@ -31,9 +31,9 @@ func TestUploadRequestRejectsInvalidNestedValues(t *testing.T) {
 		name string
 		body string
 	}{
-		{"humidity", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":101,"heat_index":20,"provider":"dht22"}}`},
-		{"partial location", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"dht22"},"location":{"lat":24,"provider":"mobile"}}`},
-		{"provider casing", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"PMS5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"dht22"}}`},
+		{"humidity", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":101,"heat_index":20,"provider":"sht30"}}`},
+		{"partial location", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"sht30"},"location":{"lat":24,"provider":"mobile"}}`},
+		{"provider casing", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"PMS5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"sht30"}}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

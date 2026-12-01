@@ -32,9 +32,9 @@ func NewHandler(service *Service) *Handler {
 // @Param request body CreateDeviceRequest true "Device to register"
 //
 // @Success 201 {object} CreateDeviceResponse
+// @Failure 400 {object} problem.Problem
 // @Failure 401 {object} problem.Problem
 // @Failure 403 {object} problem.Problem
-// @Failure 400 {object} problem.Problem
 // @Failure 413 {object} problem.Problem
 // @Failure 415 {object} problem.Problem
 // @Failure 422 {object} problem.Problem
@@ -59,7 +59,7 @@ func (h *Handler) Create(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to create device.")
+		problem.Write(c, problem.Internal, "Failed to register the device.")
 		return
 	}
 
@@ -68,8 +68,8 @@ func (h *Handler) Create(c *gin.Context) {
 
 // List godoc
 //
-// @Summary List all devices
-// @Description Returns all registered devices. Secret keys are never included.
+// @Summary List your devices
+// @Description Returns the devices you own, newest first. Secret keys are never included.
 // @Tags Devices
 // @Produce json
 //
@@ -87,7 +87,7 @@ func (h *Handler) List(c *gin.Context) {
 	devices, err := h.service.List(c.Request.Context(), middleware.UserID(c))
 	if err != nil {
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to list devices.")
+		problem.Write(c, problem.Internal, "Failed to list your devices.")
 		return
 	}
 
@@ -99,6 +99,8 @@ func (h *Handler) List(c *gin.Context) {
 // @Tags Public
 // @Produce json
 // @Success 200 {object} ListPublicDevicesResponse
+// @Failure 422 {object} problem.Problem
+// @Failure 500 {object} problem.Problem
 // @Router /public/devices [get]
 func (h *Handler) ListPublic(c *gin.Context) {
 	if !input.RejectUnknownQuery(c) {
@@ -107,7 +109,7 @@ func (h *Handler) ListPublic(c *gin.Context) {
 	devices, err := h.service.ListPublic(c.Request.Context())
 	if err != nil {
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to list public devices.")
+		problem.Write(c, problem.Internal, "Failed to list the public devices.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, ListPublicDevicesResponse{Data: devices})
@@ -119,8 +121,9 @@ func (h *Handler) ListPublic(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Device id (UUID)"
 // @Success 200 {object} PublicDeviceResponse
-// @Failure 422 {object} problem.Problem
 // @Failure 404 {object} problem.Problem
+// @Failure 422 {object} problem.Problem
+// @Failure 500 {object} problem.Problem
 // @Router /public/devices/{id} [get]
 func (h *Handler) GetPublic(c *gin.Context) {
 	if !input.RejectUnknownQuery(c) {
@@ -137,7 +140,7 @@ func (h *Handler) GetPublic(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to get public device.")
+		problem.Write(c, problem.Internal, "Failed to get the public device.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, PublicDeviceResponse{Data: *publicDevice})
@@ -155,8 +158,8 @@ func (h *Handler) GetPublic(c *gin.Context) {
 // @Param request body UpdateDeviceRequest true "Fields to update"
 //
 // @Success 200 {object} UpdateDeviceResponse
-// @Failure 401 {object} problem.Problem
 // @Failure 400 {object} problem.Problem
+// @Failure 401 {object} problem.Problem
 // @Failure 404 {object} problem.Problem
 // @Failure 413 {object} problem.Problem
 // @Failure 415 {object} problem.Problem
@@ -190,7 +193,7 @@ func (h *Handler) Update(c *gin.Context) {
 			problem.Write(c, problem.NotFound, "Device not found.")
 		default:
 			_ = c.Error(err)
-			problem.Write(c, problem.Internal, "Failed to update device.")
+			problem.Write(c, problem.Internal, "Failed to update the device.")
 		}
 		return
 	}
@@ -232,7 +235,7 @@ func (h *Handler) RotateKey(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to rotate device key.")
+		problem.Write(c, problem.Internal, "Failed to replace the device key.")
 		return
 	}
 
@@ -271,7 +274,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to delete device.")
+		problem.Write(c, problem.Internal, "Failed to delete the device.")
 		return
 	}
 

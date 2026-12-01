@@ -37,7 +37,7 @@ type DeviceReading struct {
 	Humidity float64 `json:"humidity,omitempty"`
 	// Heat index / feels-like temperature (°C)
 	HeatIndex float64 `json:"heat_index,omitempty"`
-	// Temperature sensor model, e.g. "dht22"
+	// Temperature sensor model, e.g. "sht30"
 	TemperatureProvider string `json:"temperature_provider,omitempty"`
 	// Latitude when the reading was taken; absent if no location fix
 	Lat *float64 `json:"lat,omitempty"`

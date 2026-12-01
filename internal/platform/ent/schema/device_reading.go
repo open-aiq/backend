@@ -51,7 +51,7 @@ func (DeviceReading) Fields() []ent.Field {
 			Comment("Heat index / feels-like temperature (°C)"),
 		field.String("temperature_provider").
 			NotEmpty().
-			Comment(`Temperature sensor model, e.g. "dht22"`),
+			Comment(`Temperature sensor model, e.g. "sht30"`),
 		field.Float("lat").
 			Optional().
 			Nillable().

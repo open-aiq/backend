@@ -50,7 +50,6 @@ func (r *repoStub) GetOwnedDevice(_ context.Context, owner string, id uuid.UUID)
 	}
 	return r.device, nil
 }
-func (r *repoStub) GetDevice(context.Context, uuid.UUID) (*ent.Device, error) { return r.device, nil }
 func (r *repoStub) LatestJob(_ context.Context, deviceID uuid.UUID) (*ent.OtaJob, error) {
 	for i := len(r.jobs) - 1; i >= 0; i-- {
 		if r.jobs[i].DeviceID == deviceID {
@@ -103,6 +102,9 @@ func (r *repoStub) UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.St
 			job.Error = update.Error
 		} else if update.ClearError {
 			job.Error = nil
+		}
+		if update.ApprovedAt != nil {
+			job.ApprovedAt = *update.ApprovedAt
 		}
 		if update.ReleaseID != nil {
 			job.ReleaseID = *update.ReleaseID
@@ -191,9 +193,14 @@ func TestApproveRules(t *testing.T) {
 	if err != nil || job.Status != "approved" {
 		t.Fatalf("approve: %+v %v", job, err)
 	}
+	reapprovedAt := time.Unix(1_800_000_000, 0)
+	s.now = func() time.Time { return reapprovedAt }
 	job, err = s.Approve(ctx, "user_1", repo.device.ID, second.ID)
 	if err != nil || job.Version != "0.3.0" || repo.created != 1 {
 		t.Fatalf("re-approve should retarget the approved job: %+v created=%d err=%v", job, repo.created, err)
+	}
+	if !job.ApprovedAt.Equal(reapprovedAt) {
+		t.Fatalf("re-approve should restamp approved_at: %s", job.ApprovedAt)
 	}
 	repo.jobs[0].Status = otajob.StatusDownloading
 	if _, err := s.Approve(ctx, "user_1", repo.device.ID, second.ID); !errors.Is(err, ErrUpdateInProgress) {

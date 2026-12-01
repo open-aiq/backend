@@ -55,7 +55,7 @@ func DeviceAuth(auth DeviceAuthenticator) gin.HandlerFunc {
 				return
 			}
 			_ = c.Error(err)
-			problem.Abort(c, problem.Internal, "Failed to authenticate device.")
+			problem.Abort(c, problem.Internal, "Failed to authenticate the device.")
 			return
 		}
 
@@ -82,7 +82,7 @@ func NormalizeFirmwareVersion(value string) string {
 }
 
 // StaticBearer authorizes requests carrying "Authorization: Bearer <token>"
-// for a single shared secret (used by the firmware release publisher).
+// for a single shared secret (used to register firmware releases by hand).
 func StaticBearer(token string) gin.HandlerFunc {
 	expected := []byte("Bearer " + token)
 	return func(c *gin.Context) {

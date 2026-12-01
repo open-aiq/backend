@@ -24,16 +24,18 @@ func NewHandler(service *Service) *Handler {
 // Upload godoc
 //
 // @Summary Upload device log entries (device)
-// @Description Stores up to 50 important log entries (warnings, errors, boot, WiFi, OTA events) from the calling device. Limited to 20 uploads per device per hour.
+// @Description Stores up to 50 important log entries (warnings, errors, boot, Wi-Fi, OTA events) from the calling device. Limited to 20 uploads per device per hour.
 // @Tags Device Data
 // @Accept json
 // @Produce json
 //
 // @Param X-Device-ID header string true "Public device id (dev_...)"
 // @Param X-Device-Key header string true "Secret device key (sk_...)"
+// @Param X-Firmware-Version header string false "Running firmware version"
 // @Param request body UploadRequest true "Log batch"
 //
 // @Success 201 {object} UploadResponse
+// @Failure 400 {object} problem.Problem
 // @Failure 401 {object} problem.Problem
 // @Failure 413 {object} problem.Problem
 // @Failure 415 {object} problem.Problem
@@ -54,11 +56,11 @@ func (h *Handler) Upload(c *gin.Context) {
 	if err != nil {
 		if errors.Is(err, ErrRateLimited) {
 			c.Header("Retry-After", "3600")
-			problem.Write(c, problem.TooManyRequests, "Too many log uploads from this device; retry later.")
+			problem.Write(c, problem.TooManyRequests, "Too many log uploads from this device. Try again later.")
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to store logs.")
+		problem.Write(c, problem.Internal, "Failed to store the logs.")
 		return
 	}
 	c.JSON(http.StatusCreated, UploadResponse{Data: *result})
@@ -107,7 +109,7 @@ func (h *Handler) List(c *gin.Context) {
 			return
 		}
 		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to list logs.")
+		problem.Write(c, problem.Internal, "Failed to list the device logs.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, ListResponse{Data: logs, NextBefore: next})

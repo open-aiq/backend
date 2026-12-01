@@ -1,8 +1,8 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "Air quality monitoring API",
-        "title": "Air Quality API",
+        "description": "The Open AIQ backend: devices, their readings and logs, and firmware updates.",
+        "title": "Open AIQ API",
         "contact": {},
         "version": "1.0"
     },
@@ -307,7 +307,7 @@
         },
         "/device/logs": {
             "post": {
-                "description": "Stores up to 50 important log entries (warnings, errors, boot, WiFi, OTA events) from the calling device. Limited to 20 uploads per device per hour.",
+                "description": "Stores up to 50 important log entries (warnings, errors, boot, Wi-Fi, OTA events) from the calling device. Limited to 20 uploads per device per hour.",
                 "consumes": [
                     "application/json"
                 ],
@@ -334,6 +334,12 @@
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "Running firmware version",
+                        "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
                         "description": "Log batch",
                         "name": "request",
                         "in": "body",
@@ -348,6 +354,12 @@
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/devicelog.UploadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
                         }
                     },
                     "401": {
@@ -434,6 +446,12 @@
                             "$ref": "#/definitions/problem.Problem"
                         }
                     },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -472,6 +490,12 @@
                         "required": true
                     },
                     {
+                        "type": "string",
+                        "description": "Running firmware version",
+                        "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
                         "description": "Progress report",
                         "name": "request",
                         "in": "body",
@@ -488,6 +512,12 @@
                             "$ref": "#/definitions/firmware.JobResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -502,6 +532,18 @@
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -528,14 +570,14 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns all registered devices. Secret keys are never included.",
+                "description": "Returns the devices you own, newest first. Secret keys are never included.",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Devices"
                 ],
-                "summary": "List all devices",
+                "summary": "List your devices",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1096,6 +1138,12 @@
                             "$ref": "#/definitions/firmware.JobResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1110,6 +1158,18 @@
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -1259,7 +1319,7 @@
         },
         "/firmware/releases": {
             "post": {
-                "description": "Registers an OTA image hosted at an HTTPS URL. Called by the device release pipeline with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.",
+                "description": "Registers an OTA image hosted at an HTTPS URL. Nothing calls it automatically: after a device release, register the image by hand with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1295,6 +1355,12 @@
                             "$ref": "#/definitions/firmware.ReleaseResponse"
                         }
                     },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
                     "401": {
                         "description": "Unauthorized",
                         "schema": {
@@ -1303,6 +1369,12 @@
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -1343,6 +1415,18 @@
                         "schema": {
                             "$ref": "#/definitions/device.ListPublicDevicesResponse"
                         }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
                     }
                 }
             }
@@ -1380,6 +1464,12 @@
                     },
                     "422": {
                         "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -2147,7 +2237,7 @@
                 "provider": {
                     "type": "string",
                     "maxLength": 50,
-                    "example": "dht22"
+                    "example": "sht30"
                 },
                 "temperature": {
                     "type": "number",
@@ -2359,7 +2449,7 @@
                 "url": {
                     "type": "string",
                     "maxLength": 2048,
-                    "example": "https://github.com/open-aiq/aqs-device/releases/download/v0.2.0/device_rust.bin"
+                    "example": "https://github.com/open-aiq/device/releases/download/v0.2.0/airmonitor-v0.2.0-sh1106-ota.bin"
                 },
                 "version": {
                     "type": "string",

@@ -15,12 +15,12 @@ const (
 )
 
 // ClerkAuth verifies Clerk bearer session tokens and stores their subject in Gin context.
+// It uses the secret key set once at startup with clerk.SetKey.
 //
 // Browser tokens must carry an authorized-party (azp) claim from
 // authorizedParties. Tokens issued to native clients (the mobile app) carry no
 // azp at all; they are accepted only when allowNativeClients is true.
-func ClerkAuth(secretKey string, authorizedParties []string, allowNativeClients bool) gin.HandlerFunc {
-	clerk.SetKey(secretKey)
+func ClerkAuth(authorizedParties []string, allowNativeClients bool) gin.HandlerFunc {
 	allowed := make(map[string]struct{}, len(authorizedParties))
 	for _, party := range authorizedParties {
 		allowed[party] = struct{}{}
@@ -67,7 +67,7 @@ func NativeClient(c *gin.Context) bool { return c.GetBool(nativeClientKey) }
 func RequireNativeClient() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if !NativeClient(c) {
-			problem.Write(c, problem.MobileOnly, "Add monitors and replace device keys from the Open AIQ mobile app.")
+			problem.Write(c, problem.MobileOnly, "Register devices and replace device keys in the Open AIQ mobile app.")
 			c.Abort()
 			return
 		}
