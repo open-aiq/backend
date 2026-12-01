@@ -60,7 +60,7 @@ func (h *Handler) GetCurrent(c *gin.Context) {
 // @Security BearerAuth
 // @Router /devices/{id}/current [get]
 func (h *Handler) GetDeviceCurrent(c *gin.Context) {
-	id, ok := deviceIDParam(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -78,7 +78,7 @@ func (h *Handler) GetDeviceCurrent(c *gin.Context) {
 // @Failure 500 {object} problem.Problem
 // @Router /public/devices/{id}/current [get]
 func (h *Handler) GetPublicDeviceCurrent(c *gin.Context) {
-	id, ok := deviceIDParam(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -118,7 +118,7 @@ func (h *Handler) respondCurrent(c *gin.Context, deviceID *uuid.UUID, scope Scop
 		return
 	}
 
-	c.IndentedJSON(http.StatusOK, CurrentResponse{Data: *current})
+	c.JSON(http.StatusOK, CurrentResponse{Data: *current})
 }
 
 // writeError maps a service error to its problem response; anything
@@ -132,22 +132,6 @@ func writeError(c *gin.Context, err error, fallback string) {
 	default:
 		problem.Fail(c, err, fallback)
 	}
-}
-
-type devicePath struct {
-	ID string `uri:"id" validate:"required,uuid4"`
-}
-
-func deviceIDParam(c *gin.Context) (uuid.UUID, bool) {
-	params := devicePath{ID: c.Param("id")}
-	if !input.Validate(c, "path", &params) {
-		return uuid.Nil, false
-	}
-	id, err := uuid.Parse(params.ID)
-	if err != nil {
-		return uuid.Nil, false
-	}
-	return id, true
 }
 
 // GetHistorical godoc
@@ -189,7 +173,7 @@ func (h *Handler) GetHistorical(c *gin.Context) {
 // @Security BearerAuth
 // @Router /devices/{id}/historical [get]
 func (h *Handler) GetDeviceHistorical(c *gin.Context) {
-	id, ok := deviceIDParam(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -208,7 +192,7 @@ func (h *Handler) GetDeviceHistorical(c *gin.Context) {
 // @Failure 500 {object} problem.Problem
 // @Router /public/devices/{id}/historical [get]
 func (h *Handler) GetPublicDeviceHistorical(c *gin.Context) {
-	id, ok := deviceIDParam(c)
+	id, ok := input.PathUUID(c, "id")
 	if !ok {
 		return
 	}
@@ -220,8 +204,8 @@ func (h *Handler) respondHistorical(c *gin.Context, deviceID *uuid.UUID, scope S
 	if !input.RejectUnknownQuery(c, "timeline") {
 		return
 	}
-	query := HistoricalQuery{Timeline: c.Query("timeline")}
-	if !input.Validate(c, "query", &query) {
+	var query HistoricalQuery
+	if !input.BindQuery(c, &query) {
 		return
 	}
 
@@ -231,7 +215,7 @@ func (h *Handler) respondHistorical(c *gin.Context, deviceID *uuid.UUID, scope S
 		return
 	}
 
-	c.IndentedJSON(http.StatusOK, HistoricalResponse{Timeline: query.Timeline, Data: data})
+	c.JSON(http.StatusOK, HistoricalResponse{Timeline: query.Timeline, Data: data})
 }
 
 // GetCustomRange godoc
@@ -255,8 +239,8 @@ func (h *Handler) GetCustomRange(c *gin.Context) {
 	if !input.RejectUnknownQuery(c, "start_date", "end_date") {
 		return
 	}
-	query := CustomQuery{StartDate: c.Query("start_date"), EndDate: c.Query("end_date")}
-	if !input.Validate(c, "query", &query) {
+	var query CustomQuery
+	if !input.BindQuery(c, &query) {
 		return
 	}
 
@@ -283,5 +267,5 @@ func (h *Handler) GetCustomRange(c *gin.Context) {
 		return
 	}
 
-	c.IndentedJSON(http.StatusOK, CustomRangeResponse{Data: data})
+	c.JSON(http.StatusOK, CustomRangeResponse{Data: data})
 }

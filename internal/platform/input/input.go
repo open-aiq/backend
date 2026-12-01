@@ -1,7 +1,6 @@
 package input
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,7 +70,7 @@ func BindJSON(c *gin.Context, dst any) bool {
 }
 
 func Validate(c *gin.Context, location string, dst any) bool {
-	if err := transformer.Struct(context.Background(), dst); err != nil {
+	if err := transformer.Struct(c.Request.Context(), dst); err != nil {
 		problem.Write(c, problem.MalformedRequest, "The request values could not be normalized.")
 		return false
 	}
@@ -80,6 +79,16 @@ func Validate(c *gin.Context, location string, dst any) bool {
 		return false
 	}
 	return true
+}
+
+// BindQuery binds the query string into dst (by its form tags) and validates
+// it, writing a validation problem and returning false when that fails.
+func BindQuery(c *gin.Context, dst any) bool {
+	if err := c.ShouldBindQuery(dst); err != nil {
+		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "query", Code: "invalid_type", Detail: "a query parameter has the wrong type"})
+		return false
+	}
+	return Validate(c, "query", dst)
 }
 
 func RejectUnknownQuery(c *gin.Context, allowed ...string) bool {

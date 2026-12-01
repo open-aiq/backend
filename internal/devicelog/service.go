@@ -38,6 +38,8 @@ type Service struct {
 	now     func() time.Time
 	mu      sync.Mutex
 	uploads map[uuid.UUID][]time.Time
+	// swept is when uploads was last cleared of devices that went quiet.
+	swept time.Time
 }
 
 // NewService creates a new device log service.
@@ -143,18 +145,43 @@ func (s *Service) allow(deviceID uuid.UUID) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	recent := s.uploads[deviceID][:0]
-	for _, at := range s.uploads[deviceID] {
-		if now.Sub(at) < rateWindow {
-			recent = append(recent, at)
-		}
-	}
+	s.sweep(now)
+	recent := withinWindow(s.uploads[deviceID], now)
 	if len(recent) >= uploadsPerWindow {
 		s.uploads[deviceID] = recent
 		return false
 	}
 	s.uploads[deviceID] = append(recent, now)
 	return true
+}
+
+// sweep forgets devices with no uploads inside the window, at most once per
+// window, so the limiter doesn't grow with every device it has ever seen.
+// The caller holds s.mu.
+func (s *Service) sweep(now time.Time) {
+	if now.Sub(s.swept) < rateWindow {
+		return
+	}
+	s.swept = now
+	for id, uploads := range s.uploads {
+		if recent := withinWindow(uploads, now); len(recent) == 0 {
+			delete(s.uploads, id)
+		} else {
+			s.uploads[id] = recent
+		}
+	}
+}
+
+// withinWindow keeps the upload times younger than rateWindow, reusing the
+// slice's storage.
+func withinWindow(uploads []time.Time, now time.Time) []time.Time {
+	recent := uploads[:0]
+	for _, at := range uploads {
+		if now.Sub(at) < rateWindow {
+			recent = append(recent, at)
+		}
+	}
+	return recent
 }
 
 func levelsFrom(minimum string) []entlog.Level {
