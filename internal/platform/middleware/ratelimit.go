@@ -83,9 +83,9 @@ func RateLimit(limiter *RateLimiter, key func(*gin.Context) string) gin.HandlerF
 	}
 }
 
-// ClientIPKey limits by client IP. It is only as accurate as the router's
-// trusted proxies (TRUSTED_PROXIES): if the proxy in front of the server is
-// not trusted, every visitor shares the proxy's address and one budget.
+// ClientIPKey limits by client IP, as ConfigureClientIP works it out: from
+// Cloudflare's CF-Connecting-IP header in production. Without a header the
+// router believes, every visitor shares the proxy's address and one budget.
 func ClientIPKey(c *gin.Context) string { return c.ClientIP() }
 
 // DeviceKey limits by authenticated device. It must run after DeviceAuth.
