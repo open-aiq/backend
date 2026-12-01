@@ -20,12 +20,26 @@ jobs:
     # A PR from deploy is the back-merge after a release; that code was
     # already checked, so skip it.
     if: github.head_ref != 'deploy'
+    env:
+      # Asks tools for color even though Actions isn't a terminal. The step
+      # headers (scripts/ci-step.sh) turn color on in Actions by themselves.
+      FORCE_COLOR: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: make ci:format
-      - run: make ci:lint
-      - run: make ci:test
-      - run: make ci:build
+      - name: Format · gofmt
+        run: make ci:format
+      - name: Modules · go mod tidy and verify
+        run: make ci:mod
+      - name: Lint · go vet and staticcheck
+        run: make ci:lint
+      - name: Generated code · Ent, Swagger, problems.json
+        run: make ci:generate
+      - name: Vulnerabilities · govulncheck
+        run: make ci:vuln
+      - name: Tests · go test -race
+        run: make ci:test
+      - name: Build · go build
+        run: make ci:build
