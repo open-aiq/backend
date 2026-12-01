@@ -232,24 +232,30 @@ func (r *entRepository) LatestLocation(ctx context.Context, deviceID *uuid.UUID,
 	}, nil
 }
 
+// newestReadingPerDevice keeps a reading only when its device has no newer
+// one (ties on created_at go to the higher id). The inner table needs its
+// own alias: unaliased, both sides render as device_readings.<column>, the
+// subquery compares each row with itself, and every reading is kept.
+func newestReadingPerDevice(latest *entsql.Selector) {
+	newer := entsql.Table(entreading.Table).As("newer")
+	latest.Where(entsql.Not(entsql.Exists(
+		entsql.Select().From(newer).Where(entsql.And(
+			entsql.ColumnsEQ(newer.C(entreading.FieldDeviceID), latest.C(entreading.FieldDeviceID)),
+			entsql.Or(
+				entsql.ColumnsGT(newer.C(entreading.FieldCreatedAt), latest.C(entreading.FieldCreatedAt)),
+				entsql.And(
+					entsql.ColumnsEQ(newer.C(entreading.FieldCreatedAt), latest.C(entreading.FieldCreatedAt)),
+					entsql.ColumnsGT(newer.C(entreading.FieldID), latest.C(entreading.FieldID)),
+				),
+			),
+		)),
+	)))
+}
+
 func (r *entRepository) LatestPublicMapReadings(ctx context.Context) ([]PublicMapReading, error) {
 	readings, err := r.client.DeviceReading.Query().
 		Where(entreading.HasDeviceWith(entdevice.IsPublic(true), entdevice.IsLocationPublic(true))).
-		Where(predicate.DeviceReading(func(latest *entsql.Selector) {
-			newer := entsql.Table(entreading.Table)
-			latest.Where(entsql.Not(entsql.Exists(
-				entsql.Select().From(newer).Where(entsql.And(
-					entsql.ColumnsEQ(newer.C(entreading.FieldDeviceID), latest.C(entreading.FieldDeviceID)),
-					entsql.Or(
-						entsql.ColumnsGT(newer.C(entreading.FieldCreatedAt), latest.C(entreading.FieldCreatedAt)),
-						entsql.And(
-							entsql.ColumnsEQ(newer.C(entreading.FieldCreatedAt), latest.C(entreading.FieldCreatedAt)),
-							entsql.ColumnsGT(newer.C(entreading.FieldID), latest.C(entreading.FieldID)),
-						),
-					),
-				)),
-			)))
-		})).
+		Where(predicate.DeviceReading(newestReadingPerDevice)).
 		WithDevice().
 		Order(entreading.ByCreatedAt(entsql.OrderDesc())).
 		All(ctx)
