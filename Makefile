@@ -6,14 +6,21 @@ BACKUP_DIR ?= backups
 TOOLS_DIR    := $(CURDIR)/.tools
 AQUA_VERSION := v2.66.0
 export AQUA_ROOT_DIR := $(TOOLS_DIR)/aqua
-export GOTOOLCHAIN   := go1.26.1
+export GOTOOLCHAIN   := go1.26.11
 # A GOROOT exported by a version manager (e.g. mise) would override the pinned toolchain.
 unexport GOROOT
 export PATH          := $(AQUA_ROOT_DIR)/bin:$(TOOLS_DIR)/bin:$(PATH)
 ATLAS := $(AQUA_ROOT_DIR)/bin/atlas
-SWAG  := $(AQUA_ROOT_DIR)/bin/swag
+# CI has no aqua tools, so swag falls back to the same version through go run.
+SWAG  := $(or $(wildcard $(AQUA_ROOT_DIR)/bin/swag),go run github.com/swaggo/swag/cmd/swag@v1.16.6)
 AIR   := $(AQUA_ROOT_DIR)/bin/air
 HL    := $(AQUA_ROOT_DIR)/bin/hl
+# CI tools, pinned and run through go run, so nothing needs installing.
+STATICCHECK := go run honnef.co/go/tools/cmd/staticcheck@v0.8.2
+GOVULNCHECK := go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
+GOTESTSUM   := go run gotest.tools/gotestsum@v1.13.0
+# Prints each CI step's header, command and result (scripts/ci-step.sh).
+CI_STEP     := bash scripts/ci-step.sh
 
 # Load .env so DATABASE_URL is available to the db:* and migration:* targets.
 # DATABASE_URL has no fallback — it must be defined in .env (see .env.example).
@@ -25,7 +32,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:lint ci\:test ci\:build swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -41,7 +48,7 @@ init:
 	  'PATH_add .tools/bin' \
 	  'export AQUA_ROOT_DIR="$$PWD/.tools/aqua"' \
 	  'PATH_add .tools/aqua/bin' \
-	  'export GOTOOLCHAIN=go1.26.1' \
+	  'export GOTOOLCHAIN=go1.26.11' \
 	  'dotenv_if_exists .env' > .envrc
 	@echo "Tools ready. With direnv: run 'direnv allow' once."
 
@@ -61,9 +68,10 @@ format\:fix:
 format\:check:
 	@files="$$(gofmt -l cmd internal)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
 
-## lint:check: Run go vet
+## lint:check: Run go vet and staticcheck
 lint\:check:
 	go vet ./...
+	$(STATICCHECK) ./...
 
 ## lint:fix: Apply go fix's automatic modernizations
 lint\:fix:
@@ -79,31 +87,54 @@ verify:
 	@$(MAKE) --no-print-directory lint:check
 	@$(MAKE) --no-print-directory test
 
-## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:lint, ci:test, ci:build
+## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
 ci:
 	@$(MAKE) --no-print-directory ci:format
+	@$(MAKE) --no-print-directory ci:mod
 	@$(MAKE) --no-print-directory ci:lint
+	@$(MAKE) --no-print-directory ci:generate
+	@$(MAKE) --no-print-directory ci:vuln
 	@$(MAKE) --no-print-directory ci:test
 	@$(MAKE) --no-print-directory ci:build
 
 ## ci:format: CI step: check Go formatting
 ci\:format:
-	@$(MAKE) --no-print-directory format:check
+	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal" \
+		$(MAKE) --no-print-directory format:check
 
-## ci:lint: CI step: run go vet
+## ci:mod: CI step: check go.mod and go.sum are tidy and match the downloaded modules
+ci\:mod:
+	@$(CI_STEP) ci:mod "Go modules" "go mod tidy -diff && go mod verify" \
+		sh -c 'go mod tidy -diff && go mod verify'
+
+## ci:lint: CI step: run go vet and staticcheck
 ci\:lint:
-	@$(MAKE) --no-print-directory lint:check
+	@$(CI_STEP) ci:lint "go vet and staticcheck" "go vet ./... && staticcheck ./..." \
+		$(MAKE) --no-print-directory --silent lint:check
 
-## ci:test: CI step: run the Go tests
-ci\:test: test
+## ci:generate: CI step: fail if the Ent client, Swagger or problems.json are out of date
+ci\:generate:
+	@$(CI_STEP) ci:generate "Generated code is up to date" "make orm:gen swagger:gen, then git status" \
+		sh scripts/check-generated.sh
+
+## ci:vuln: CI step: scan for known vulnerabilities the code can reach (govulncheck)
+ci\:vuln:
+	@$(CI_STEP) ci:vuln "Known vulnerabilities" "govulncheck ./..." \
+		$(GOVULNCHECK) ./...
+
+## ci:test: CI step: run the Go tests with the race detector
+ci\:test:
+	@$(CI_STEP) ci:test "Tests, race detector on" "go test -race ./..." \
+		$(GOTESTSUM) --format pkgname-and-test-fails --format-hide-empty-pkg -- -race ./...
 
 ## ci:build: CI step: compile every package
 ci\:build:
-	go build ./...
+	@$(CI_STEP) ci:build "Build" "go build ./..." \
+		go build ./...
 
 ## swagger:gen: Generate swagger docs
 swagger\:gen:
-	"$(SWAG)" init -g cmd/server/main.go -o docs
+	$(SWAG) init -g cmd/server/main.go -o docs
 	go run ./cmd/problemgen -out docs/problems.json
 
 ## build: Regenerate code, generate swagger, and build the binary
@@ -123,6 +154,9 @@ build\:clean:
 ## orm:gen: Regenerate the Ent client after editing a schema (internal/platform/ent/schema/)
 orm\:gen:
 	go generate ./internal/platform/ent
+	@# Ent runs through go run -mod=mod, which adds go.sum lines for its own
+	@# tool dependencies; tidy them away so go.sum stays as ci:mod expects.
+	go mod tidy
 
 ## migration:gen: Generate a versioned migration from schema changes. usage: make migration:gen name=<description>
 # Atlas's docker:// driver always invokes a binary named "docker". The target
