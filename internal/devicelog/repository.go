@@ -8,8 +8,8 @@ import (
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/ent"
-	entdevice "go-aiq-backend/internal/platform/ent/device"
 	entlog "go-aiq-backend/internal/platform/ent/devicelog"
+	"go-aiq-backend/internal/platform/owner"
 )
 
 // NewLog is a validated entry ready to store.
@@ -57,7 +57,7 @@ func (r *entRepository) CreateBatch(ctx context.Context, deviceID uuid.UUID, log
 }
 
 func (r *entRepository) DeviceOwned(ctx context.Context, ownerID string, deviceID uuid.UUID) (bool, error) {
-	return r.client.Device.Query().Where(entdevice.ID(deviceID), entdevice.OwnerID(ownerID)).Exist(ctx)
+	return r.client.Device.Query().Where(owner.Device(ownerID, deviceID)).Exist(ctx)
 }
 
 func (r *entRepository) List(ctx context.Context, deviceID uuid.UUID, levels []entlog.Level, before int64, limit int) ([]*ent.DeviceLog, error) {

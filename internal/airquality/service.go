@@ -7,11 +7,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"go-aiq-backend/internal/platform/owner"
 )
 
 // ErrNoData is returned when no readings exist at all.
 var ErrNoData = errors.New("no air quality data")
-var ErrDeviceNotFound = errors.New("device not found")
 
 const (
 	// currentWindow is how far back the "current" aggregate looks.
@@ -43,7 +44,7 @@ func (s *Service) GetCurrent(ctx context.Context, deviceID *uuid.UUID, scope Sco
 			return nil, err
 		}
 		if !ok {
-			return nil, ErrDeviceNotFound
+			return nil, owner.ErrDeviceNotFound
 		}
 	}
 	lastSeen, err := s.repo.LastSeen(ctx, deviceID, scope)
@@ -152,7 +153,7 @@ func (s *Service) GetHistorical(ctx context.Context, timeline string, deviceID *
 			return nil, err
 		}
 		if !ok {
-			return nil, ErrDeviceNotFound
+			return nil, owner.ErrDeviceNotFound
 		}
 	}
 	now := time.Now()

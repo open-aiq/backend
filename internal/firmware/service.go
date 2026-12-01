@@ -16,7 +16,6 @@ import (
 )
 
 var (
-	ErrDeviceNotFound    = errors.New("device not found")
 	ErrReleaseNotFound   = errors.New("release not found")
 	ErrJobNotFound       = errors.New("ota job not found")
 	ErrInvalidVersion    = errors.New("version is not a semantic version")
@@ -57,11 +56,8 @@ func (s *Service) Publish(ctx context.Context, req PublishReleaseRequest) (*Rele
 	if req.Size > MaxImageSize {
 		return nil, ErrImageTooLarge
 	}
-	created, err := s.repo.CreateRelease(ctx, req)
+	created, err := s.repo.CreateRelease(ctx, NewRelease(req))
 	if err != nil {
-		if ent.IsConstraintError(err) {
-			return nil, ErrReleaseExists
-		}
 		return nil, fmt.Errorf("create release: %w", err)
 	}
 	release := toRelease(created)
@@ -102,9 +98,6 @@ func (s *Service) Approve(ctx context.Context, ownerID string, deviceID uuid.UUI
 	}
 	release, err := s.repo.GetRelease(ctx, releaseID)
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, ErrReleaseNotFound
-		}
 		return nil, fmt.Errorf("get release: %w", err)
 	}
 	if d.FirmwareVersion == nil {
@@ -127,10 +120,7 @@ func (s *Service) Approve(ctx context.Context, ownerID string, deviceID uuid.UUI
 			update := JobUpdate{Status: &status, ReleaseID: &release.ID, ApprovedBy: &ownerID, ApprovedAt: &approvedAt, ClearError: true}
 			updated, err := s.repo.UpdateJob(ctx, current.ID, []otajob.Status{otajob.StatusApproved}, update)
 			if err != nil {
-				if ent.IsNotFound(err) {
-					// The device started it, or it was cancelled, meanwhile.
-					return nil, ErrJobChanged
-				}
+				// ErrJobChanged: the device started it, or it was cancelled, meanwhile.
 				return nil, fmt.Errorf("update job: %w", err)
 			}
 			job := toJob(updated)
@@ -139,10 +129,7 @@ func (s *Service) Approve(ctx context.Context, ownerID string, deviceID uuid.UUI
 	}
 	created, err := s.repo.CreateJob(ctx, d.ID, release.ID, ownerID)
 	if err != nil {
-		if ent.IsConstraintError(err) {
-			// Another approval created a job in flight meanwhile.
-			return nil, ErrJobChanged
-		}
+		// ErrJobChanged: another approval created a job in flight meanwhile.
 		return nil, fmt.Errorf("create job: %w", err)
 	}
 	job := toJob(created)
@@ -165,7 +152,7 @@ func (s *Service) Cancel(ctx context.Context, ownerID string, deviceID uuid.UUID
 	status := otajob.StatusCancelled
 	updated, err := s.repo.UpdateJob(ctx, current.ID, []otajob.Status{otajob.StatusApproved}, JobUpdate{Status: &status})
 	if err != nil {
-		if ent.IsNotFound(err) {
+		if errors.Is(err, ErrJobChanged) {
 			// The device started downloading meanwhile.
 			return nil, ErrNothingToCancel
 		}
@@ -232,7 +219,7 @@ func (s *Service) DeviceReport(ctx context.Context, deviceID uuid.UUID, req Stat
 	}
 	updated, err := s.repo.UpdateJob(ctx, job.ID, []otajob.Status{job.Status}, update)
 	if err != nil {
-		if ent.IsNotFound(err) {
+		if errors.Is(err, ErrJobChanged) {
 			// The owner cancelled it, or another report moved it on, meanwhile.
 			return nil, ErrInvalidTransition
 		}
@@ -285,9 +272,6 @@ func summarize(d *ent.Device, latest *ent.FirmwareRelease, job *ent.OtaJob) (dev
 func (s *Service) ownedDevice(ctx context.Context, ownerID string, id uuid.UUID) (*ent.Device, error) {
 	d, err := s.repo.GetOwnedDevice(ctx, ownerID, id)
 	if err != nil {
-		if ent.IsNotFound(err) {
-			return nil, ErrDeviceNotFound
-		}
 		return nil, fmt.Errorf("get device: %w", err)
 	}
 	return d, nil

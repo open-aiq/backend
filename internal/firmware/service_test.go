@@ -11,6 +11,7 @@ import (
 
 	"go-aiq-backend/internal/platform/ent"
 	"go-aiq-backend/internal/platform/ent/otajob"
+	ownerpkg "go-aiq-backend/internal/platform/owner"
 )
 
 type repoStub struct {
@@ -23,10 +24,10 @@ type repoStub struct {
 	raced func()
 }
 
-func (r *repoStub) CreateRelease(_ context.Context, req PublishReleaseRequest) (*ent.FirmwareRelease, error) {
+func (r *repoStub) CreateRelease(_ context.Context, req NewRelease) (*ent.FirmwareRelease, error) {
 	for _, existing := range r.releases {
 		if existing.Version == req.Version {
-			return nil, &ent.ConstraintError{}
+			return nil, ErrReleaseExists
 		}
 	}
 	release := &ent.FirmwareRelease{ID: uuid.New(), Version: req.Version, URL: req.URL, Sha256: req.SHA256, Size: req.Size}
@@ -42,11 +43,11 @@ func (r *repoStub) GetRelease(_ context.Context, id uuid.UUID) (*ent.FirmwareRel
 			return release, nil
 		}
 	}
-	return nil, &ent.NotFoundError{}
+	return nil, ErrReleaseNotFound
 }
 func (r *repoStub) GetOwnedDevice(_ context.Context, owner string, id uuid.UUID) (*ent.Device, error) {
 	if r.device == nil || r.device.ID != id || r.device.OwnerID == nil || *r.device.OwnerID != owner {
-		return nil, &ent.NotFoundError{}
+		return nil, ownerpkg.ErrDeviceNotFound
 	}
 	return r.device, nil
 }
@@ -70,7 +71,7 @@ func (r *repoStub) LatestJobs(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 func (r *repoStub) CreateJob(ctx context.Context, deviceID, releaseID uuid.UUID, approvedBy string) (*ent.OtaJob, error) {
 	for _, job := range r.jobs {
 		if job.DeviceID == deviceID && active(job.Status) {
-			return nil, &ent.ConstraintError{}
+			return nil, ErrJobChanged
 		}
 	}
 	release, _ := r.GetRelease(ctx, releaseID)
@@ -90,7 +91,7 @@ func (r *repoStub) UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.St
 			continue
 		}
 		if !slices.Contains(from, job.Status) {
-			return nil, &ent.NotFoundError{}
+			return nil, ErrJobChanged
 		}
 		if update.Status != nil {
 			job.Status = *update.Status
@@ -112,7 +113,7 @@ func (r *repoStub) UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.St
 		}
 		return job, nil
 	}
-	return nil, &ent.NotFoundError{}
+	return nil, ErrJobChanged
 }
 
 func strPtr(value string) *string { return &value }
@@ -163,7 +164,7 @@ func TestDeviceOtaOffersNewestSemverRelease(t *testing.T) {
 	if state.Available == nil || state.Available.Version != "0.10.0" {
 		t.Fatalf("available = %+v (0.10.0 > 0.9.0 by semver, not string order)", state.Available)
 	}
-	if _, err := s.DeviceOta(context.Background(), "someone_else", repo.device.ID); !errors.Is(err, ErrDeviceNotFound) {
+	if _, err := s.DeviceOta(context.Background(), "someone_else", repo.device.ID); !errors.Is(err, ownerpkg.ErrDeviceNotFound) {
 		t.Fatalf("other owner: %v", err)
 	}
 }

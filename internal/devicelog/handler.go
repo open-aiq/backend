@@ -8,6 +8,7 @@ import (
 
 	"go-aiq-backend/internal/platform/input"
 	"go-aiq-backend/internal/platform/middleware"
+	"go-aiq-backend/internal/platform/owner"
 	"go-aiq-backend/internal/platform/problem"
 )
 
@@ -54,13 +55,7 @@ func (h *Handler) Upload(c *gin.Context) {
 	}
 	result, err := h.service.Ingest(c.Request.Context(), middleware.DeviceID(c), req)
 	if err != nil {
-		if errors.Is(err, ErrRateLimited) {
-			c.Header("Retry-After", "3600")
-			problem.Write(c, problem.TooManyRequests, "Too many log uploads from this device. Try again later.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to store the logs.")
+		writeError(c, err, "Failed to store the logs.")
 		return
 	}
 	c.JSON(http.StatusCreated, UploadResponse{Data: *result})
@@ -104,13 +99,22 @@ func (h *Handler) List(c *gin.Context) {
 	}
 	logs, next, err := h.service.List(c.Request.Context(), middleware.UserID(c), id, query)
 	if err != nil {
-		if errors.Is(err, ErrDeviceNotFound) {
-			problem.Write(c, problem.NotFound, "Device not found.")
-			return
-		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to list the device logs.")
+		writeError(c, err, "Failed to list the device logs.")
 		return
 	}
 	c.IndentedJSON(http.StatusOK, ListResponse{Data: logs, NextBefore: next})
+}
+
+// writeError maps a service error to its problem response; anything
+// unexpected becomes a 500 with fallback as the detail.
+func writeError(c *gin.Context, err error, fallback string) {
+	switch {
+	case errors.Is(err, owner.ErrDeviceNotFound):
+		problem.Write(c, problem.NotFound, "Device not found.")
+	case errors.Is(err, ErrRateLimited):
+		c.Header("Retry-After", "3600")
+		problem.Write(c, problem.TooManyRequests, "Too many log uploads from this device. Try again later.")
+	default:
+		problem.Fail(c, err, fallback)
+	}
 }

@@ -45,8 +45,7 @@ func (h *Handler) Delete(c *gin.Context) {
 			problem.Write(c, problem.Unauthorized, "Sign in to delete your account.")
 			return
 		}
-		_ = c.Error(err)
-		problem.Write(c, problem.Internal, "Failed to delete the account.")
+		problem.Fail(c, err, "Failed to delete the account.")
 		return
 	}
 
