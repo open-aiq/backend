@@ -44,8 +44,8 @@ type Job struct {
 
 // DeviceOta is the update state of one device for its owner.
 type DeviceOta struct {
-	// CurrentVersion is the firmware the device last reported; null if it never did
-	// (firmware that predates OTA support).
+	// CurrentVersion is the firmware the device last reported; null until its
+	// first upload.
 	CurrentVersion *string `json:"current_version" example:"0.1.0"`
 	// Available is the newest release newer than CurrentVersion, if any.
 	Available *Release `json:"available"`

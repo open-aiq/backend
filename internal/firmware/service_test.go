@@ -3,6 +3,7 @@ package firmware
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,6 +18,9 @@ type repoStub struct {
 	device   *ent.Device
 	jobs     []*ent.OtaJob // newest last
 	created  int
+	// raced, when set, runs inside the next UpdateJob call before the update
+	// applies, simulating a concurrent request.
+	raced func()
 }
 
 func (r *repoStub) CreateRelease(_ context.Context, req PublishReleaseRequest) (*ent.FirmwareRelease, error) {
@@ -65,6 +69,11 @@ func (r *repoStub) LatestJobs(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	return out, nil
 }
 func (r *repoStub) CreateJob(ctx context.Context, deviceID, releaseID uuid.UUID, approvedBy string) (*ent.OtaJob, error) {
+	for _, job := range r.jobs {
+		if job.DeviceID == deviceID && active(job.Status) {
+			return nil, &ent.ConstraintError{}
+		}
+	}
 	release, _ := r.GetRelease(ctx, releaseID)
 	job := &ent.OtaJob{ID: uuid.New(), DeviceID: deviceID, ReleaseID: releaseID, Status: otajob.StatusApproved, ApprovedBy: approvedBy, ApprovedAt: time.Now()}
 	job.Edges.Release = release
@@ -72,10 +81,17 @@ func (r *repoStub) CreateJob(ctx context.Context, deviceID, releaseID uuid.UUID,
 	r.created++
 	return job, nil
 }
-func (r *repoStub) UpdateJob(ctx context.Context, id uuid.UUID, update JobUpdate) (*ent.OtaJob, error) {
+func (r *repoStub) UpdateJob(ctx context.Context, id uuid.UUID, from []otajob.Status, update JobUpdate) (*ent.OtaJob, error) {
+	if r.raced != nil {
+		r.raced()
+		r.raced = nil
+	}
 	for _, job := range r.jobs {
 		if job.ID != id {
 			continue
+		}
+		if !slices.Contains(from, job.Status) {
+			return nil, &ent.NotFoundError{}
 		}
 		if update.Status != nil {
 			job.Status = *update.Status
@@ -247,6 +263,44 @@ func TestDeviceReportRollbackAndVersionMismatch(t *testing.T) {
 	result, err := s.DeviceReport(ctx, repo.device.ID, StatusReportRequest{JobID: job.ID.String(), Status: "succeeded", Version: "0.1.0"})
 	if err != nil || result.Status != "failed" || result.Error == nil {
 		t.Fatalf("success with the old version is a failure: %+v %v", result, err)
+	}
+}
+
+func TestConcurrentChangesAreNotOverwritten(t *testing.T) {
+	ctx := context.Background()
+	repo, s := fixture("0.1.0")
+	first := publish(t, s, "0.2.0")
+	second := publish(t, s, "0.3.0")
+	approved, err := s.Approve(ctx, "user_1", repo.device.ID, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The device starts downloading while the owner re-approves.
+	repo.raced = func() { repo.jobs[0].Status = otajob.StatusDownloading }
+	if _, err := s.Approve(ctx, "user_1", repo.device.ID, second.ID); !errors.Is(err, ErrJobChanged) {
+		t.Fatalf("re-approve during download: %v", err)
+	}
+	if repo.jobs[0].ReleaseID != first.ID {
+		t.Fatal("a job the device started must keep its release")
+	}
+
+	// The device starts downloading while the owner cancels.
+	repo.jobs[0].Status = otajob.StatusApproved
+	repo.raced = func() { repo.jobs[0].Status = otajob.StatusDownloading }
+	if _, err := s.Cancel(ctx, "user_1", repo.device.ID); !errors.Is(err, ErrNothingToCancel) {
+		t.Fatalf("cancel during download: %v", err)
+	}
+
+	// The owner cancels while the device reports progress.
+	repo.jobs[0].Status = otajob.StatusApproved
+	repo.raced = func() { repo.jobs[0].Status = otajob.StatusCancelled }
+	report := StatusReportRequest{JobID: approved.ID.String(), Status: "downloading", Progress: intPtr(10), Version: "0.1.0"}
+	if _, err := s.DeviceReport(ctx, repo.device.ID, report); !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("report after cancel: %v", err)
+	}
+	if repo.jobs[0].Status != otajob.StatusCancelled {
+		t.Fatalf("a cancelled job must stay cancelled, got %s", repo.jobs[0].Status)
 	}
 }
 

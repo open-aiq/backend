@@ -521,8 +521,8 @@ definitions:
           any.
       current_version:
         description: |-
-          CurrentVersion is the firmware the device last reported; null if it never did
-          (firmware that predates OTA support).
+          CurrentVersion is the firmware the device last reported; null until its
+          first upload.
         example: 0.1.0
         type: string
       job:

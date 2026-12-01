@@ -3,6 +3,7 @@
 package migrate
 
 import (
+	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/dialect/sql/schema"
 	"entgo.io/ent/schema/field"
 )
@@ -175,6 +176,14 @@ var (
 				Name:    "otajob_device_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{OtaJobsColumns[8], OtaJobsColumns[6]},
+			},
+			{
+				Name:    "otajob_device_id_active",
+				Unique:  true,
+				Columns: []*schema.Column{OtaJobsColumns[8]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status IN ('approved', 'downloading', 'installing')",
+				},
 			},
 		},
 	}

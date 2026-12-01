@@ -27,6 +27,7 @@ var (
 	ErrUpdateInProgress  = errors.New("an update is already downloading or installing")
 	ErrNothingToCancel   = errors.New("no approved update to cancel")
 	ErrInvalidTransition = errors.New("invalid job status transition")
+	ErrJobChanged        = errors.New("the update job changed concurrently")
 )
 
 // timeNow is replaced in tests.
@@ -124,8 +125,12 @@ func (s *Service) Approve(ctx context.Context, ownerID string, deviceID uuid.UUI
 			return nil, ErrUpdateInProgress
 		case otajob.StatusApproved:
 			status := otajob.StatusApproved
-			updated, err := s.repo.UpdateJob(ctx, current.ID, JobUpdate{Status: &status, ReleaseID: &release.ID, ApprovedBy: &ownerID, ClearError: true})
+			updated, err := s.repo.UpdateJob(ctx, current.ID, []otajob.Status{otajob.StatusApproved}, JobUpdate{Status: &status, ReleaseID: &release.ID, ApprovedBy: &ownerID, ClearError: true})
 			if err != nil {
+				if ent.IsNotFound(err) {
+					// The device started it, or it was cancelled, meanwhile.
+					return nil, ErrJobChanged
+				}
 				return nil, fmt.Errorf("update job: %w", err)
 			}
 			job := toJob(updated)
@@ -134,6 +139,10 @@ func (s *Service) Approve(ctx context.Context, ownerID string, deviceID uuid.UUI
 	}
 	created, err := s.repo.CreateJob(ctx, d.ID, release.ID, ownerID)
 	if err != nil {
+		if ent.IsConstraintError(err) {
+			// Another approval created a job in flight meanwhile.
+			return nil, ErrJobChanged
+		}
 		return nil, fmt.Errorf("create job: %w", err)
 	}
 	job := toJob(created)
@@ -154,8 +163,12 @@ func (s *Service) Cancel(ctx context.Context, ownerID string, deviceID uuid.UUID
 		return nil, ErrNothingToCancel
 	}
 	status := otajob.StatusCancelled
-	updated, err := s.repo.UpdateJob(ctx, current.ID, JobUpdate{Status: &status})
+	updated, err := s.repo.UpdateJob(ctx, current.ID, []otajob.Status{otajob.StatusApproved}, JobUpdate{Status: &status})
 	if err != nil {
+		if ent.IsNotFound(err) {
+			// The device started downloading meanwhile.
+			return nil, ErrNothingToCancel
+		}
 		return nil, fmt.Errorf("update job: %w", err)
 	}
 	job := toJob(updated)
@@ -217,8 +230,12 @@ func (s *Service) DeviceReport(ctx context.Context, deviceID uuid.UUID, req Stat
 			update.ClearError = true
 		}
 	}
-	updated, err := s.repo.UpdateJob(ctx, job.ID, update)
+	updated, err := s.repo.UpdateJob(ctx, job.ID, []otajob.Status{job.Status}, update)
 	if err != nil {
+		if ent.IsNotFound(err) {
+			// The owner cancelled it, or another report moved it on, meanwhile.
+			return nil, ErrInvalidTransition
+		}
 		return nil, fmt.Errorf("update job: %w", err)
 	}
 	result := toJob(updated)

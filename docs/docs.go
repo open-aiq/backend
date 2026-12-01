@@ -2270,7 +2270,7 @@ const docTemplate = `{
                     ]
                 },
                 "current_version": {
-                    "description": "CurrentVersion is the firmware the device last reported; null if it never did\n(firmware that predates OTA support).",
+                    "description": "CurrentVersion is the firmware the device last reported; null until its\nfirst upload.",
                     "type": "string",
                     "example": "0.1.0"
                 },

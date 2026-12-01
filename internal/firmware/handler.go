@@ -249,13 +249,15 @@ func (h *Handler) writeError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, ErrJobNotFound):
 		problem.Write(c, problem.NotFound, "Update job not found.")
 	case errors.Is(err, ErrFirmwareUnknown):
-		problem.Write(c, problem.Validation, "The device has not reported a firmware version yet; it must run OTA-capable firmware.", problem.Violation{In: "path", Name: "id", Code: "unsupported", Detail: err.Error()})
+		problem.Write(c, problem.Validation, "The device hasn't reported its firmware version yet. It will after its next upload.", problem.Violation{In: "path", Name: "id", Code: "unsupported", Detail: err.Error()})
 	case errors.Is(err, ErrNotNewer):
 		problem.Write(c, problem.Validation, "The release is not newer than the device firmware.", problem.Violation{In: "body", Name: "release_id", Code: "not_newer", Detail: err.Error()})
 	case errors.Is(err, ErrUpdateInProgress):
 		problem.Write(c, problem.Conflict, "An update is already downloading or installing.")
 	case errors.Is(err, ErrNothingToCancel):
 		problem.Write(c, problem.Conflict, "There is no approved update to cancel.")
+	case errors.Is(err, ErrJobChanged):
+		problem.Write(c, problem.Conflict, "The update changed while this request was in progress. Refresh and try again.")
 	case errors.Is(err, ErrInvalidTransition):
 		problem.Write(c, problem.Conflict, "The update job no longer accepts this status.")
 	default:
