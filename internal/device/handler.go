@@ -94,6 +94,7 @@ func (h *Handler) List(c *gin.Context) {
 // @Produce json
 // @Success 200 {object} ListPublicDevicesResponse
 // @Failure 422 {object} problem.Problem
+// @Failure 429 {object} problem.Problem
 // @Failure 500 {object} problem.Problem
 // @Router /public/devices [get]
 func (h *Handler) ListPublic(c *gin.Context) {
@@ -116,6 +117,7 @@ func (h *Handler) ListPublic(c *gin.Context) {
 // @Success 200 {object} PublicDeviceResponse
 // @Failure 404 {object} problem.Problem
 // @Failure 422 {object} problem.Problem
+// @Failure 429 {object} problem.Problem
 // @Failure 500 {object} problem.Problem
 // @Router /public/devices/{id} [get]
 func (h *Handler) GetPublic(c *gin.Context) {

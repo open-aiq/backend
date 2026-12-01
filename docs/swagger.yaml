@@ -760,7 +760,8 @@ paths:
       - Air Quality
   /air-quality/custom:
     get:
-      description: Returns air quality data points between start_date and end_date
+      description: Returns daily air quality averages between start_date and end_date
+        (both included). The range can cover at most 366 days.
       parameters:
       - description: Start date (YYYY-MM-DD)
         in: query
@@ -840,7 +841,7 @@ paths:
       - application/json
       description: Stores one full sensor reading (particulate matter, AQI, temperature,
         optional location). The device authenticates with its X-Device-ID and X-Device-Key
-        headers.
+        headers. Limited to 30 uploads per device per minute.
       parameters:
       - description: Public device id (dev_...)
         in: header
@@ -887,6 +888,10 @@ paths:
             $ref: '#/definitions/problem.Problem'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/problem.Problem'
         "500":
@@ -1642,6 +1647,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
         "500":
           description: Internal Server Error
           schema:
@@ -1672,6 +1681,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
         "500":
           description: Internal Server Error
           schema:
@@ -1700,6 +1713,10 @@ paths:
             $ref: '#/definitions/problem.Problem'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/problem.Problem'
         "500":
@@ -1742,6 +1759,10 @@ paths:
           description: Unprocessable Entity
           schema:
             $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
         "500":
           description: Internal Server Error
           schema:
@@ -1762,6 +1783,10 @@ paths:
             $ref: '#/definitions/airquality.PublicMapResponse'
         "422":
           description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
           schema:
             $ref: '#/definitions/problem.Problem'
         "500":

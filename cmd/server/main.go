@@ -42,6 +42,14 @@ const (
 	idleTimeout       = 120 * time.Second
 )
 
+// Budget per client IP across the unauthenticated /public routes. A map page
+// load makes a handful of calls, so this leaves room for people sharing an
+// address while stopping scrapers from hammering the database.
+const (
+	publicRequestsPerWindow = 120
+	publicRateWindow        = time.Minute
+)
+
 // @title Open AIQ API
 // @version 1.0
 // @description The Open AIQ backend: devices, their readings and logs, and firmware updates.
@@ -144,8 +152,15 @@ func main() {
 	firmwareHandler.RegisterRoutes(authenticated)
 	logHandler.RegisterRoutes(authenticated)
 	accountHandler.RegisterRoutes(authenticated)
-	deviceHandler.RegisterPublicRoutes(api)
-	airQualityHandler.RegisterPublicRoutes(api)
+	// The /public routes need no sign-in, so they share one per-IP budget. The
+	// limiter is in memory: the budget is per server instance and resets on
+	// restart. It's keyed by the client IP, which comes from Cloudflare's
+	// CF-Connecting-IP header (see middleware.ConfigureClientIP).
+	public := api.Group("", middleware.RateLimit(
+		middleware.NewRateLimiter(publicRequestsPerWindow, publicRateWindow), middleware.ClientIPKey,
+	))
+	deviceHandler.RegisterPublicRoutes(public)
+	airQualityHandler.RegisterPublicRoutes(public)
 	readingHandler.RegisterRoutes(api, deviceAuth)
 	firmwareHandler.RegisterDeviceRoutes(api, deviceAuth)
 	firmwareHandler.RegisterPublishRoutes(api, cfg.FirmwarePublishToken)

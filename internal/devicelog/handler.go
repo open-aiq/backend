@@ -107,9 +107,6 @@ func writeError(c *gin.Context, err error, fallback string) {
 	switch {
 	case errors.Is(err, owner.ErrDeviceNotFound):
 		problem.Write(c, problem.NotFound, "Device not found.")
-	case errors.Is(err, ErrRateLimited):
-		c.Header("Retry-After", "3600")
-		problem.Write(c, problem.TooManyRequests, "Too many log uploads from this device. Try again later.")
 	default:
 		problem.Fail(c, err, fallback)
 	}
