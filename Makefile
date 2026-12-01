@@ -154,6 +154,9 @@ build\:clean:
 ## orm:gen: Regenerate the Ent client after editing a schema (internal/platform/ent/schema/)
 orm\:gen:
 	go generate ./internal/platform/ent
+	@# Ent runs through go run -mod=mod, which adds go.sum lines for its own
+	@# tool dependencies; tidy them away so go.sum stays as ci:mod expects.
+	go mod tidy
 
 ## migration:gen: Generate a versioned migration from schema changes. usage: make migration:gen name=<description>
 # Atlas's docker:// driver always invokes a binary named "docker". The target
