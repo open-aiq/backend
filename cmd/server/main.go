@@ -118,9 +118,9 @@ func main() {
 	middleware.UseSlogForGinDebug(logger)
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
-	// Gin trusts every proxy by default, which lets any caller choose its own
-	// client IP through X-Forwarded-For. Only believe the proxies we list.
-	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+	// The client IP comes from Cloudflare's CF-Connecting-IP header, or from
+	// X-Forwarded-For only when a listed proxy sent it (see ConfigureClientIP).
+	if err := middleware.ConfigureClientIP(r, cfg.TrustedProxies); err != nil {
 		logger.Error("invalid trusted proxies", "error", err)
 		os.Exit(1)
 	}
