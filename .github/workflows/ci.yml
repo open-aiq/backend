@@ -45,3 +45,27 @@ jobs:
         run: make ci:test
       - name: Build · go build
         run: make ci:build
+
+  # After main passes, ask the docs site to check its code references
+  # (file paths, symbols, extracted values) against this repository's main,
+  # so a rename shows up there before the next release ships it.
+  tell-docs:
+    name: Ask docs to check code references
+    needs: ci
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - id: docs-app
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: docs
+      - name: Send code-push to open-aiq/docs
+        env:
+          GH_TOKEN: ${{ steps.docs-app.outputs.token }}
+        run: |
+          jq -n --arg component backend --arg sha "$GITHUB_SHA" \
+            '{event_type: "code-push", client_payload: {component: $component, sha: $sha}}' |
+            gh api "repos/$GITHUB_REPOSITORY_OWNER/docs/dispatches" --input -
