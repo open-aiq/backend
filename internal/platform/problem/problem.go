@@ -16,25 +16,6 @@ type Kind struct {
 	Description string `json:"description"`
 }
 
-var (
-	MalformedRequest = Kind{"malformed-request", "Malformed request", http.StatusBadRequest, "The request could not be decoded."}
-	Unauthorized     = Kind{"unauthorized", "Unauthorized", http.StatusUnauthorized, "Valid credentials are required."}
-	MobileOnly       = Kind{"mobile-app-required", "Mobile app required", http.StatusForbidden, "This action is only available in the Open AIQ mobile app."}
-	NotFound         = Kind{"not-found", "Resource not found", http.StatusNotFound, "The requested resource was not found."}
-	MethodNotAllowed = Kind{"method-not-allowed", "Method not allowed", http.StatusMethodNotAllowed, "The request method is not supported for this resource."}
-	NoReadings       = Kind{"no-readings", "No readings available", http.StatusNotFound, "The device has not reported any readings."}
-	ContentTooLarge  = Kind{"content-too-large", "Request content too large", http.StatusRequestEntityTooLarge, "The request body exceeds the accepted size."}
-	UnsupportedMedia = Kind{"unsupported-media-type", "Unsupported media type", http.StatusUnsupportedMediaType, "The request uses an unsupported media type."}
-	Conflict         = Kind{"conflict", "Conflict", http.StatusConflict, "The request conflicts with the current state of the resource."}
-	TooManyRequests  = Kind{"too-many-requests", "Too many requests", http.StatusTooManyRequests, "The client sent too many requests; retry later."}
-	Validation       = Kind{"validation-error", "Request validation failed", http.StatusUnprocessableEntity, "One or more request values are invalid."}
-	Internal         = Kind{"internal-error", "Internal server error", http.StatusInternalServerError, "The server could not complete the request."}
-)
-
-func Catalog() []Kind {
-	return []Kind{MalformedRequest, Unauthorized, MobileOnly, NotFound, MethodNotAllowed, NoReadings, Conflict, ContentTooLarge, UnsupportedMedia, TooManyRequests, Validation, Internal}
-}
-
 type Violation struct {
 	In     string `json:"in" example:"body" enums:"body,query,path"`
 	Name   string `json:"name" example:"name"`
