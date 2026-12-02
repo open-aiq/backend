@@ -7,8 +7,10 @@ const (
 	InPath  = "path"
 )
 
-// What went wrong with a value: Violation.Code. Validator tags without an
-// entry here (min, max, gte, lte, …) pass through as their own code.
+// What went wrong with a value: Violation.Code. input.code maps a few
+// validator tags (oneof, datetime, uuid4, provider, required_without_all) to
+// these; every other tag (min, max, gte, lte, …) passes through as its own
+// name, which is why CodeMax and CodeGTE spell the same strings.
 const (
 	CodeRequired    = "required"     // missing, or none of a set was given
 	CodeRequires    = "requires"     // only valid together with another value

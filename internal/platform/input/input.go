@@ -66,7 +66,7 @@ func BindJSON(c *gin.Context, dst any) bool {
 		problem.Write(c, problem.MalformedRequest, "The request body must contain exactly one JSON value.")
 		return false
 	}
-	return Validate(c, "body", dst)
+	return Validate(c, problem.InBody, dst)
 }
 
 func Validate(c *gin.Context, location string, dst any) bool {
@@ -88,7 +88,7 @@ func BindQuery(c *gin.Context, dst any) bool {
 		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: problem.InQuery, Name: "query", Code: problem.CodeInvalidType, Detail: "a query parameter has the wrong type"})
 		return false
 	}
-	return Validate(c, "query", dst)
+	return Validate(c, problem.InQuery, dst)
 }
 
 func RejectUnknownQuery(c *gin.Context, allowed ...string) bool {
