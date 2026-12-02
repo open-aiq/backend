@@ -40,7 +40,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -110,15 +110,16 @@ lint\:fix:
 test:
 	go test ./...
 
-## verify: Run format:check, lint:check and test
+## verify: Run format:check, lint:check and test (test includes the README check)
 verify:
 	@$(MAKE) --no-print-directory format:check
 	@$(MAKE) --no-print-directory lint:check
 	@$(MAKE) --no-print-directory test
 
-## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
+## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:readme, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
 ci:
 	@$(MAKE) --no-print-directory ci:format
+	@$(MAKE) --no-print-directory ci:readme
 	@$(MAKE) --no-print-directory ci:mod
 	@$(MAKE) --no-print-directory ci:lint
 	@$(MAKE) --no-print-directory ci:generate
@@ -130,6 +131,11 @@ ci:
 ci\:format:
 	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal" \
 		$(MAKE) --no-print-directory format:check
+
+## ci:readme: CI step: check README.md is the docs link stub (readme_test.go)
+ci\:readme:
+	@$(CI_STEP) ci:readme "README is a docs link stub" "go test -run TestReadme ." \
+		go test -run TestReadme .
 
 ## ci:mod: CI step: check go.mod and go.sum are tidy and match the downloaded modules
 ci\:mod:

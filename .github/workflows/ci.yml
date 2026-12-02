@@ -31,6 +31,8 @@ jobs:
           go-version-file: go.mod
       - name: Format · gofmt
         run: make ci:format
+      - name: README · docs link stub
+        run: make ci:readme
       - name: Modules · go mod tidy and verify
         run: make ci:mod
       - name: Lint · go vet and staticcheck
