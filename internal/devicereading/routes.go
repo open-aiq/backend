@@ -23,5 +23,5 @@ const (
 // server instance, reset on restart.
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, deviceAuth gin.HandlerFunc) {
 	limit := middleware.RateLimit(middleware.NewRateLimiter(uploadsPerWindow, uploadWindow), middleware.DeviceKey)
-	rg.POST("/data", deviceAuth, limit, h.Upload)
+	rg.POST(PathUpload, deviceAuth, limit, h.Upload)
 }

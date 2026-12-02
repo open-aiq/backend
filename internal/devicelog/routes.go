@@ -8,7 +8,7 @@ import (
 
 // RegisterRoutes registers owner (Clerk-authenticated) log routes.
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
-	rg.GET("/devices/:id/logs", h.List)
+	rg.GET(PathDeviceLogs, h.List)
 }
 
 // RegisterDeviceRoutes registers the device log upload route, behind
@@ -17,5 +17,5 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 // aren't counted here. It's in memory: per server instance, reset on restart.
 func (h *Handler) RegisterDeviceRoutes(rg *gin.RouterGroup, deviceAuth gin.HandlerFunc) {
 	limit := middleware.RateLimit(middleware.NewRateLimiter(UploadsPerWindow, RateWindow), middleware.DeviceKey)
-	rg.POST("/device/logs", deviceAuth, limit, h.Upload)
+	rg.POST(PathUpload, deviceAuth, limit, h.Upload)
 }
