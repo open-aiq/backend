@@ -91,11 +91,11 @@ dev\:raw:
 
 ## format:fix: Format Go sources with gofmt
 format\:fix:
-	gofmt -w cmd internal
+	gofmt -w cmd internal *.go
 
 ## format:check: Check Go formatting without changing files
 format\:check:
-	@files="$$(gofmt -l cmd internal)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
+	@files="$$(gofmt -l cmd internal *.go)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
 
 ## lint:check: Run go vet and staticcheck
 lint\:check:
@@ -129,7 +129,7 @@ ci:
 
 ## ci:format: CI step: check Go formatting
 ci\:format:
-	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal" \
+	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal *.go" \
 		$(MAKE) --no-print-directory format:check
 
 ## ci:readme: CI step: check README.md is the docs link stub (readme_test.go)
