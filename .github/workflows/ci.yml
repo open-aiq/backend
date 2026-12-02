@@ -46,9 +46,10 @@ jobs:
       - name: Build · go build
         run: make ci:build
 
-  # After main passes, ask the docs site to check its code references
-  # (file paths, symbols, extracted values) against this repository's main,
-  # so a rename shows up there before the next release ships it.
+  # After main passes, send a code-push event to the docs repository. Its
+  # code-push handler (.github/workflows/refs.yml in open-aiq/docs) checks
+  # the docs' code references against this repository's main. A missed
+  # ping never fails CI here: the docs site also checks on its own builds.
   tell-docs:
     name: Ask docs to check code references
     needs: ci
@@ -56,13 +57,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: docs-app
+        continue-on-error: true
         uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: docs
+          # A repository_dispatch needs contents: write and nothing more.
+          permission-contents: write
       - name: Send code-push to open-aiq/docs
+        if: steps.docs-app.outcome == 'success'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ steps.docs-app.outputs.token }}
         run: |
