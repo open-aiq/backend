@@ -7,9 +7,11 @@ firmware updates. It's built with Go, Gin, and Ent on PostgreSQL.
 
 ## Prerequisites
 
-- Go 1.26+ (the Makefile pins the exact toolchain)
+- Go 1.21 or newer. `go.mod` pins the exact release, and Go downloads it by itself.
 - [Podman](https://podman.io) for the local PostgreSQL container. Docker works too: add `ENGINE=docker` to the `make` command.
-- Run `make init` once. It installs the pinned tools (`air`, `swag`, `atlas`, `hl`) into `.tools/`.
+- Run `make init` once. It checks Go, downloads the modules and installs the pinned tools
+  (`air`, `swag`, `atlas`, `hl`) into `.tools/`. If something's missing, it tells you how to
+  install it.
 
 ## Commands
 
