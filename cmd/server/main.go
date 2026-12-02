@@ -26,10 +26,12 @@ import (
 	"go-aiq-backend/internal/platform/database"
 	"go-aiq-backend/internal/platform/middleware"
 	"go-aiq-backend/internal/platform/problem"
+	versionapi "go-aiq-backend/internal/version"
 )
 
-// version is the build version, injected at release time via
-// -ldflags "-X main.version=<tag>". Defaults to "dev" for local builds.
+// version is the build version, injected from the VERSION file at build time
+// via -ldflags "-X main.version=<tag>" (Makefile, Dockerfile, release.sh).
+// Defaults to "dev" for a plain go build.
 var version = "dev"
 
 // HTTP server timeouts. Every route answers with a small JSON body and request
@@ -145,6 +147,7 @@ func main() {
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	api := r.Group("/api/v1")
+	versionapi.NewHandler(version).RegisterRoutes(api)
 	authenticated := api.Group("")
 	authenticated.Use(middleware.ClerkAuth(cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients))
 	airQualityHandler.RegisterRoutes(authenticated)
