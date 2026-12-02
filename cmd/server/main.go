@@ -26,6 +26,7 @@ import (
 	"go-aiq-backend/internal/platform/database"
 	"go-aiq-backend/internal/platform/middleware"
 	"go-aiq-backend/internal/platform/problem"
+	"go-aiq-backend/internal/server"
 	versionapi "go-aiq-backend/internal/version"
 )
 
@@ -146,28 +147,27 @@ func main() {
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
-	api := r.Group("/api/v1")
-	versionapi.NewHandler(version).RegisterRoutes(api)
-	authenticated := api.Group("")
-	authenticated.Use(middleware.ClerkAuth(cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients))
-	airQualityHandler.RegisterRoutes(authenticated)
-	deviceHandler.RegisterRoutes(authenticated)
-	firmwareHandler.RegisterRoutes(authenticated)
-	logHandler.RegisterRoutes(authenticated)
-	accountHandler.RegisterRoutes(authenticated)
-	// The /public routes need no sign-in, so they share one per-IP budget. The
-	// limiter is in memory: the budget is per server instance and resets on
-	// restart. It's keyed by the client IP, which comes from Cloudflare's
-	// CF-Connecting-IP header (see middleware.ConfigureClientIP).
-	public := api.Group("", middleware.RateLimit(
-		middleware.NewRateLimiter(publicRequestsPerWindow, publicRateWindow), middleware.ClientIPKey,
-	))
-	deviceHandler.RegisterPublicRoutes(public)
-	airQualityHandler.RegisterPublicRoutes(public)
-	readingHandler.RegisterRoutes(api, deviceAuth)
-	firmwareHandler.RegisterDeviceRoutes(api, deviceAuth)
-	firmwareHandler.RegisterPublishRoutes(api, cfg.FirmwarePublishToken)
-	logHandler.RegisterDeviceRoutes(api, deviceAuth)
+	// Mount the API. The Public guard is one per-IP budget for the /public
+	// routes, which need no sign-in. The limiter is in memory: the budget is
+	// per server instance and resets on restart. It's keyed by the client IP,
+	// which comes from Cloudflare's CF-Connecting-IP header (see
+	// middleware.ConfigureClientIP).
+	server.RegisterAPI(r, server.Handlers{
+		Version:    versionapi.NewHandler(version),
+		AirQuality: airQualityHandler,
+		Device:     deviceHandler,
+		Firmware:   firmwareHandler,
+		Logs:       logHandler,
+		Readings:   readingHandler,
+		Account:    accountHandler,
+	}, server.Guards{
+		SignedIn: middleware.ClerkAuth(cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients),
+		Public: middleware.RateLimit(
+			middleware.NewRateLimiter(publicRequestsPerWindow, publicRateWindow), middleware.ClientIPKey,
+		),
+		Device:               deviceAuth,
+		FirmwarePublishToken: cfg.FirmwarePublishToken,
+	})
 
 	srv := &http.Server{
 		Addr:              cfg.Addr(),
