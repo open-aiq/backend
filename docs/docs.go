@@ -1655,6 +1655,26 @@ const docTemplate = `{
                     }
                 }
             }
+        },
+        "/version": {
+            "get": {
+                "description": "Returns the release the running server was built from.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Version"
+                ],
+                "summary": "Get the server version",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/version.Response"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -2629,6 +2649,24 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "name"
+                }
+            }
+        },
+        "version.Info": {
+            "type": "object",
+            "properties": {
+                "version": {
+                    "description": "Version is the release tag the binary was built from (the VERSION file),\nor \"dev\" for a local build without it.",
+                    "type": "string",
+                    "example": "v0.4.4"
+                }
+            }
+        },
+        "version.Response": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/version.Info"
                 }
             }
         }

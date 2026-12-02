@@ -690,6 +690,20 @@ definitions:
         example: name
         type: string
     type: object
+  version.Info:
+    properties:
+      version:
+        description: |-
+          Version is the release tag the binary was built from (the VERSION file),
+          or "dev" for a local build without it.
+        example: v0.4.4
+        type: string
+    type: object
+  version.Response:
+    properties:
+      data:
+        $ref: '#/definitions/version.Info'
+    type: object
 host: localhost:8080
 info:
   contact: {}
@@ -1796,6 +1810,19 @@ paths:
       summary: List public devices for the community map
       tags:
       - Public
+  /version:
+    get:
+      description: Returns the release the running server was built from.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/version.Response'
+      summary: Get the server version
+      tags:
+      - Version
 securityDefinitions:
   BearerAuth:
     description: 'Clerk session token using the Bearer scheme. Example: "Bearer {token}"'

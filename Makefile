@@ -26,6 +26,11 @@ CI_STEP     := bash scripts/ci-step.sh
 # DATABASE_URL has no fallback — it must be defined in .env (see .env.example).
 -include .env
 
+# Build version, read from VERSION (written by make release) and baked into
+# the binary, where GET /api/v1/version reports it.
+APP_VERSION := $(shell cat VERSION 2>/dev/null || echo dev)
+LDFLAGS     := -X main.version=$(APP_VERSION)
+
 # Release configuration.
 RELEASE_BRANCH ?= main
 DIST           ?= dist
@@ -141,7 +146,7 @@ swagger\:gen:
 build:
 	@$(MAKE) --no-print-directory orm:gen
 	@$(MAKE) --no-print-directory swagger:gen
-	go build -o bin/server ./cmd/server/
+	go build -ldflags "$(LDFLAGS)" -o bin/server ./cmd/server/
 
 ## build:run: Build and run the server
 build\:run: build
