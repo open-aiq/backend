@@ -81,7 +81,7 @@ go\:check:
 	fi; \
 	echo "Go $${have#go}, as pinned."
 
-## dev: Live reload with swagger regeneration; JSON logs are pretty-printed by hl
+## dev: Live reload with swagger regeneration (Swagger UI: http://localhost:8080/swagger/index.html); JSON logs are pretty-printed by hl
 dev:
 	@"$(AIR)" 2>&1 | "$(HL)" -P -L
 
@@ -320,7 +320,7 @@ db\:logs:
 db\:shell: require-database-url
 	@$(ENGINE) exec -it $(CONTAINER) psql -d "$(DATABASE_URL)"
 
-## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]
+## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]; DRY_RUN=1 builds and tags locally, then removes it all, pushing nothing; needs an authenticated gh
 release:
 	@RELEASE_BRANCH="$(RELEASE_BRANCH)" RELEASE_VERSION="$(version)" RELEASE_INFO="$(info)" RELEASE_COMMIT="$(commit)" BINARY="$(BINARY)" PLATFORMS="$(PLATFORMS)" \
 		bash scripts/release.sh
