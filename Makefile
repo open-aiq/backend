@@ -6,7 +6,10 @@ BACKUP_DIR ?= backups
 TOOLS_DIR    := $(CURDIR)/.tools
 AQUA_VERSION := v2.66.0
 export AQUA_ROOT_DIR := $(TOOLS_DIR)/aqua
-export GOTOOLCHAIN   := go1.26.11
+# The Go version comes from go.mod's go line, which CI's setup-go reads too;
+# exporting it makes every go command fetch and use exactly that release.
+GO_PIN               := $(shell sed -n 's/^go //p' go.mod)
+export GOTOOLCHAIN   := go$(GO_PIN)
 # A GOROOT exported by a version manager (e.g. mise) would override the pinned toolchain.
 unexport GOROOT
 export PATH          := $(AQUA_ROOT_DIR)/bin:$(TOOLS_DIR)/bin:$(PATH)
@@ -37,7 +40,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -45,19 +48,40 @@ help:
 	@echo ""
 	@sed -n 's/^## //p' $(MAKEFILE_LIST) | awk '{ i = index($$0, ": "); if (i) printf "  %-20s %s\n", substr($$0, 1, i - 1), substr($$0, i + 2); else print "" }'
 
-## init: Install the pinned dev tools into .tools/ (run once before anything else)
+## init: Check Go, then download modules and install the pinned dev tools into .tools/
 init:
+	@$(MAKE) --no-print-directory go:check
+	go mod download
 	@test -x "$(TOOLS_DIR)/bin/aqua" || GOTOOLCHAIN=auto GOBIN="$(TOOLS_DIR)/bin" go install github.com/aquaproj/aqua/v2/cmd/aqua@$(AQUA_VERSION)
 	@"$(TOOLS_DIR)/bin/aqua" install
-	@test -f .envrc || printf '%s\n' \
-	  'PATH_add .tools/bin' \
-	  'export AQUA_ROOT_DIR="$$PWD/.tools/aqua"' \
-	  'PATH_add .tools/aqua/bin' \
-	  'export GOTOOLCHAIN=go1.26.11' \
-	  'dotenv_if_exists .env' > .envrc
-	@echo "Tools ready. With direnv: run 'direnv allow' once."
+	@test -f .env || echo "note: .env is missing. Copy .env.example to .env and fill it in; every value is required."
+	@command -v $(ENGINE) >/dev/null 2>&1 || echo "note: $(ENGINE) isn't installed. The db:* targets need it: brew install podman (or ENGINE=docker)."
+	@echo "Ready. Run make help to see what's next."
 
-## dev: Live reload with swagger regeneration; JSON logs are pretty-printed by hl
+## go:check: Check Go is installed and can switch to the release go.mod pins
+go\:check:
+	@command -v go >/dev/null 2>&1 || { \
+		echo "error: Go isn't installed. Any Go 1.21 or newer works: it downloads go$(GO_PIN) (pinned in go.mod) by itself."; \
+		echo "Install it, then run make init again:"; \
+		echo "  mise (recommended): mise use -g go@latest"; \
+		echo "  Homebrew:           brew install go"; \
+		echo "  or download it:     https://go.dev/dl/"; \
+		exit 1; }
+	@have="$$(go env GOVERSION 2>/dev/null)"; \
+	if [ -z "$$have" ]; then \
+		echo "error: go couldn't download Go $(GO_PIN) (pinned in go.mod). Check your connection, then run make init again."; \
+		exit 1; \
+	fi; \
+	if [ "$$have" != "$(GOTOOLCHAIN)" ]; then \
+		echo "error: this repo is pinned to Go $(GO_PIN) (go.mod), but go is $${have#go}."; \
+		echo "Go 1.20 and older can't download the pinned release. Install a newer Go, then run make init again:"; \
+		echo "  mise (recommended): mise use -g go@latest"; \
+		echo "  Homebrew:           brew install go"; \
+		exit 1; \
+	fi; \
+	echo "Go $${have#go}, as pinned."
+
+## dev: Live reload with swagger regeneration (Swagger UI: http://localhost:8080/swagger/index.html); JSON logs are pretty-printed by hl
 dev:
 	@"$(AIR)" 2>&1 | "$(HL)" -P -L
 
@@ -67,11 +91,11 @@ dev\:raw:
 
 ## format:fix: Format Go sources with gofmt
 format\:fix:
-	gofmt -w cmd internal
+	gofmt -w cmd internal *.go
 
 ## format:check: Check Go formatting without changing files
 format\:check:
-	@files="$$(gofmt -l cmd internal)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
+	@files="$$(gofmt -l cmd internal *.go)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
 
 ## lint:check: Run go vet and staticcheck
 lint\:check:
@@ -86,15 +110,16 @@ lint\:fix:
 test:
 	go test ./...
 
-## verify: Run format:check, lint:check and test
+## verify: Run format:check, lint:check and test (test includes the README check)
 verify:
 	@$(MAKE) --no-print-directory format:check
 	@$(MAKE) --no-print-directory lint:check
 	@$(MAKE) --no-print-directory test
 
-## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
+## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:readme, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
 ci:
 	@$(MAKE) --no-print-directory ci:format
+	@$(MAKE) --no-print-directory ci:readme
 	@$(MAKE) --no-print-directory ci:mod
 	@$(MAKE) --no-print-directory ci:lint
 	@$(MAKE) --no-print-directory ci:generate
@@ -104,8 +129,13 @@ ci:
 
 ## ci:format: CI step: check Go formatting
 ci\:format:
-	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal" \
+	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal *.go" \
 		$(MAKE) --no-print-directory format:check
+
+## ci:readme: CI step: check README.md is the docs link stub (readme_test.go)
+ci\:readme:
+	@$(CI_STEP) ci:readme "README is a docs link stub" "go test -run TestReadme ." \
+		go test -run TestReadme .
 
 ## ci:mod: CI step: check go.mod and go.sum are tidy and match the downloaded modules
 ci\:mod:
@@ -296,7 +326,7 @@ db\:logs:
 db\:shell: require-database-url
 	@$(ENGINE) exec -it $(CONTAINER) psql -d "$(DATABASE_URL)"
 
-## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]
+## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]; DRY_RUN=1 builds and tags locally, then removes it all, pushing nothing; needs an authenticated gh
 release:
 	@RELEASE_BRANCH="$(RELEASE_BRANCH)" RELEASE_VERSION="$(version)" RELEASE_INFO="$(info)" RELEASE_COMMIT="$(commit)" BINARY="$(BINARY)" PLATFORMS="$(PLATFORMS)" \
 		bash scripts/release.sh

@@ -3,7 +3,7 @@
 # run these to ship it. Shared by the backend, frontend, app, device and
 # hardware repositories; keep the copies identical.
 
-.PHONY: cd cd\:pr cd\:guard cd\:publish cd\:deploy cd\:docs cd\:cleanup cd\:backmerge cd\:discard
+.PHONY: cd cd\:pr cd\:preview cd\:guard cd\:publish cd\:deploy cd\:docs cd\:cleanup cd\:backmerge cd\:discard
 
 ## cd: Ship the release merged into deploy: cd:publish, cd:deploy, cd:docs, cd:cleanup, cd:backmerge
 cd:
@@ -13,6 +13,10 @@ cd:
 cd\:pr:
 	@bash scripts/cd.sh pr "$(branch)"
 
+## cd:preview: Rebuild the docs site so an open release PR shows as Unreleased — make cd:preview branch=release/vX.Y.Z
+cd\:preview:
+	@bash scripts/cd.sh preview "$(branch)"
+
 ## cd:guard: Check a PR into deploy is a release from make release — make cd:guard branch=release/vX.Y.Z sha=<commit>
 cd\:guard:
 	@bash scripts/cd.sh guard "$(branch)" "$(sha)"
@@ -21,7 +25,7 @@ cd\:guard:
 cd\:publish:
 	@bash scripts/cd.sh publish
 
-## cd:deploy: Deploy a published release; an older tag rolls back — make cd:deploy tag=vX.Y.Z
+## cd:deploy: Deploy a published release tag — make cd:deploy tag=vX.Y.Z
 cd\:deploy:
 	@bash scripts/cd.sh deploy "$(tag)"
 

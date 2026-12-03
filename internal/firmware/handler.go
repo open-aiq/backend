@@ -245,9 +245,9 @@ func (h *Handler) DeviceReport(c *gin.Context) {
 func writeError(c *gin.Context, err error, fallback string) {
 	switch {
 	case errors.Is(err, ErrInvalidVersion):
-		problem.Write(c, problem.Validation, "The version must be a semantic version.", problem.Violation{In: "body", Name: "version", Code: "format", Detail: "version must look like 1.2.3"})
+		problem.Write(c, problem.Validation, "The version must be a semantic version.", problem.Violation{In: problem.InBody, Name: "version", Code: problem.CodeFormat, Detail: "version must look like 1.2.3"})
 	case errors.Is(err, ErrImageTooLarge):
-		problem.Write(c, problem.Validation, "The image does not fit an OTA slot.", problem.Violation{In: "body", Name: "size", Code: "max", Detail: "size must not exceed the OTA slot size"})
+		problem.Write(c, problem.Validation, "The image does not fit an OTA slot.", problem.Violation{In: problem.InBody, Name: "size", Code: problem.CodeMax, Detail: "size must not exceed the OTA slot size"})
 	case errors.Is(err, ErrReleaseExists):
 		problem.Write(c, problem.Conflict, "A release with this version already exists.")
 	case errors.Is(err, owner.ErrDeviceNotFound):
@@ -257,9 +257,9 @@ func writeError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, ErrJobNotFound):
 		problem.Write(c, problem.NotFound, "Update job not found.")
 	case errors.Is(err, ErrFirmwareUnknown):
-		problem.Write(c, problem.Validation, "The device hasn't reported its firmware version yet. It will after its next upload.", problem.Violation{In: "path", Name: "id", Code: "unsupported", Detail: err.Error()})
+		problem.Write(c, problem.Validation, "The device hasn't reported its firmware version yet. It will after its next upload.", problem.Violation{In: problem.InPath, Name: "id", Code: problem.CodeUnsupported, Detail: err.Error()})
 	case errors.Is(err, ErrNotNewer):
-		problem.Write(c, problem.Validation, "The release is not newer than the device firmware.", problem.Violation{In: "body", Name: "release_id", Code: "not_newer", Detail: err.Error()})
+		problem.Write(c, problem.Validation, "The release is not newer than the device firmware.", problem.Violation{In: problem.InBody, Name: "release_id", Code: problem.CodeNotNewer, Detail: err.Error()})
 	case errors.Is(err, ErrUpdateInProgress):
 		problem.Write(c, problem.Conflict, "An update is already downloading or installing.")
 	case errors.Is(err, ErrNothingToCancel):

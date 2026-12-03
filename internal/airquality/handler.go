@@ -250,23 +250,23 @@ func (h *Handler) GetCustomRange(c *gin.Context) {
 
 	start, err := time.Parse("2006-01-02", query.StartDate)
 	if err != nil {
-		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "start_date", Code: "format", Detail: "start_date must use YYYY-MM-DD"})
+		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: problem.InQuery, Name: "start_date", Code: problem.CodeFormat, Detail: "start_date must use YYYY-MM-DD"})
 		return
 	}
 
 	end, err := time.Parse("2006-01-02", query.EndDate)
 	if err != nil {
-		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "end_date", Code: "format", Detail: "end_date must use YYYY-MM-DD"})
+		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: problem.InQuery, Name: "end_date", Code: problem.CodeFormat, Detail: "end_date must use YYYY-MM-DD"})
 		return
 	}
 
 	if end.Before(start) {
-		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "end_date", Code: "gte", Detail: "end_date must be on or after start_date"})
+		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: problem.InQuery, Name: "end_date", Code: problem.CodeGTE, Detail: "end_date must be on or after start_date"})
 		return
 	}
 
 	if end.After(start.AddDate(0, 0, MaxCustomRangeDays-1)) {
-		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "end_date", Code: "max_range", Detail: fmt.Sprintf("end_date must be within %d days of start_date", MaxCustomRangeDays)})
+		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: problem.InQuery, Name: "end_date", Code: problem.CodeMaxRange, Detail: fmt.Sprintf("end_date must be within %d days of start_date", MaxCustomRangeDays)})
 		return
 	}
 
