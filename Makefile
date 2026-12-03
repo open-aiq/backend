@@ -40,7 +40,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -81,7 +81,7 @@ go\:check:
 	fi; \
 	echo "Go $${have#go}, as pinned."
 
-## dev: Live reload with swagger regeneration; JSON logs are pretty-printed by hl
+## dev: Live reload with swagger regeneration (Swagger UI: http://localhost:8080/swagger/index.html); JSON logs are pretty-printed by hl
 dev:
 	@"$(AIR)" 2>&1 | "$(HL)" -P -L
 
@@ -91,11 +91,11 @@ dev\:raw:
 
 ## format:fix: Format Go sources with gofmt
 format\:fix:
-	gofmt -w cmd internal
+	gofmt -w cmd internal *.go
 
 ## format:check: Check Go formatting without changing files
 format\:check:
-	@files="$$(gofmt -l cmd internal)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
+	@files="$$(gofmt -l cmd internal *.go)"; [ -z "$$files" ] || { echo "not gofmt-formatted:"; echo "$$files"; exit 1; }
 
 ## lint:check: Run go vet and staticcheck
 lint\:check:
@@ -110,15 +110,16 @@ lint\:fix:
 test:
 	go test ./...
 
-## verify: Run format:check, lint:check and test
+## verify: Run format:check, lint:check and test (test includes the README check)
 verify:
 	@$(MAKE) --no-print-directory format:check
 	@$(MAKE) --no-print-directory lint:check
 	@$(MAKE) --no-print-directory test
 
-## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
+## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:readme, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
 ci:
 	@$(MAKE) --no-print-directory ci:format
+	@$(MAKE) --no-print-directory ci:readme
 	@$(MAKE) --no-print-directory ci:mod
 	@$(MAKE) --no-print-directory ci:lint
 	@$(MAKE) --no-print-directory ci:generate
@@ -128,8 +129,13 @@ ci:
 
 ## ci:format: CI step: check Go formatting
 ci\:format:
-	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal" \
+	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal *.go" \
 		$(MAKE) --no-print-directory format:check
+
+## ci:readme: CI step: check README.md is the docs link stub (readme_test.go)
+ci\:readme:
+	@$(CI_STEP) ci:readme "README is a docs link stub" "go test -run TestReadme ." \
+		go test -run TestReadme .
 
 ## ci:mod: CI step: check go.mod and go.sum are tidy and match the downloaded modules
 ci\:mod:
@@ -320,7 +326,7 @@ db\:logs:
 db\:shell: require-database-url
 	@$(ENGINE) exec -it $(CONTAINER) psql -d "$(DATABASE_URL)"
 
-## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]
+## release: Cut release/vX.Y.Z, tag and draft the GitHub release; its PR into deploy ships it — make release version=<major|minor|patch|x.y.z> info="<1-3 words>" [commit=<sha>]; DRY_RUN=1 builds and tags locally, then removes it all, pushing nothing; needs an authenticated gh
 release:
 	@RELEASE_BRANCH="$(RELEASE_BRANCH)" RELEASE_VERSION="$(version)" RELEASE_INFO="$(info)" RELEASE_COMMIT="$(commit)" BINARY="$(BINARY)" PLATFORMS="$(PLATFORMS)" \
 		bash scripts/release.sh

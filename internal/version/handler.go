@@ -31,7 +31,7 @@ func NewHandler(version string) *Handler {
 
 // RegisterRoutes mounts GET /version. It needs no sign-in.
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
-	rg.GET("/version", h.Get)
+	rg.GET(PathVersion, h.Get)
 }
 
 // Get godoc

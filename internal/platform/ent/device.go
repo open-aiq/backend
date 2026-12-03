@@ -23,7 +23,7 @@ type Device struct {
 	DeviceID string `json:"device_id,omitempty"`
 	// Human-readable device name
 	Name string `json:"name,omitempty"`
-	// Clerk user id that owns the device; nullable during legacy backfill
+	// Clerk user id that owns the device; unset for legacy devices, which private APIs never show
 	OwnerID *string `json:"owner_id,omitempty"`
 	// Whether the device is installed outdoors
 	IsOutdoor bool `json:"is_outdoor,omitempty"`

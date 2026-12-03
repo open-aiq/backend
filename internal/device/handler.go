@@ -258,9 +258,9 @@ func writeError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, owner.ErrDeviceNotFound):
 		problem.Write(c, problem.NotFound, "Device not found.")
 	case errors.Is(err, ErrNoUpdateFields):
-		problem.Write(c, problem.Validation, "Provide at least one field to update.", problem.Violation{In: "body", Name: "request", Code: "required", Detail: "provide at least one of: name, is_outdoor, is_public, is_location_public"})
+		problem.Write(c, problem.Validation, "Provide at least one field to update.", problem.Violation{In: problem.InBody, Name: "request", Code: problem.CodeRequired, Detail: "provide at least one of: name, is_outdoor, is_public, is_location_public"})
 	case errors.Is(err, ErrLocationRequiresPublic):
-		problem.Write(c, problem.Validation, "Location sharing requires a public device.", problem.Violation{In: "body", Name: "is_location_public", Code: "requires", Detail: "is_location_public requires is_public to be true"})
+		problem.Write(c, problem.Validation, "Location sharing requires a public device.", problem.Violation{In: problem.InBody, Name: "is_location_public", Code: problem.CodeRequires, Detail: "is_location_public requires is_public to be true"})
 	default:
 		problem.Fail(c, err, fallback)
 	}

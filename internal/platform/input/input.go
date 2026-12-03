@@ -66,7 +66,7 @@ func BindJSON(c *gin.Context, dst any) bool {
 		problem.Write(c, problem.MalformedRequest, "The request body must contain exactly one JSON value.")
 		return false
 	}
-	return Validate(c, "body", dst)
+	return Validate(c, problem.InBody, dst)
 }
 
 func Validate(c *gin.Context, location string, dst any) bool {
@@ -85,10 +85,10 @@ func Validate(c *gin.Context, location string, dst any) bool {
 // it, writing a validation problem and returning false when that fails.
 func BindQuery(c *gin.Context, dst any) bool {
 	if err := c.ShouldBindQuery(dst); err != nil {
-		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: "query", Name: "query", Code: "invalid_type", Detail: "a query parameter has the wrong type"})
+		problem.Write(c, problem.Validation, "One or more query parameters are invalid.", problem.Violation{In: problem.InQuery, Name: "query", Code: problem.CodeInvalidType, Detail: "a query parameter has the wrong type"})
 		return false
 	}
-	return Validate(c, "query", dst)
+	return Validate(c, problem.InQuery, dst)
 }
 
 func RejectUnknownQuery(c *gin.Context, allowed ...string) bool {
@@ -99,7 +99,7 @@ func RejectUnknownQuery(c *gin.Context, allowed ...string) bool {
 	var errs []problem.Violation
 	for key := range c.Request.URL.Query() {
 		if _, ok := known[key]; !ok {
-			errs = append(errs, problem.Violation{In: "query", Name: key, Code: "unknown", Detail: fmt.Sprintf("%s is not an accepted query parameter", key)})
+			errs = append(errs, problem.Violation{In: problem.InQuery, Name: key, Code: problem.CodeUnknown, Detail: fmt.Sprintf("%s is not an accepted query parameter", key)})
 		}
 	}
 	if len(errs) != 0 {
@@ -125,11 +125,11 @@ func writeDecodeError(c *gin.Context, err error) {
 		if name == "" {
 			name = "body"
 		}
-		problem.Write(c, problem.Validation, "One or more request values are invalid.", problem.Violation{In: "body", Name: name, Code: "invalid_type", Detail: fmt.Sprintf("%s has the wrong JSON type", name)})
+		problem.Write(c, problem.Validation, "One or more request values are invalid.", problem.Violation{In: problem.InBody, Name: name, Code: problem.CodeInvalidType, Detail: fmt.Sprintf("%s has the wrong JSON type", name)})
 		return
 	}
 	if field, ok := unknownField(err); ok {
-		problem.Write(c, problem.Validation, "One or more request values are invalid.", problem.Violation{In: "body", Name: field, Code: "unknown", Detail: fmt.Sprintf("%s is not an accepted field", field)})
+		problem.Write(c, problem.Validation, "One or more request values are invalid.", problem.Violation{In: problem.InBody, Name: field, Code: problem.CodeUnknown, Detail: fmt.Sprintf("%s is not an accepted field", field)})
 		return
 	}
 	problem.Write(c, problem.MalformedRequest, "The request body contains malformed JSON.")
@@ -147,7 +147,7 @@ func unknownField(err error) (string, bool) {
 func violations(location string, err error) []problem.Violation {
 	var validationErrors validator.ValidationErrors
 	if !errors.As(err, &validationErrors) {
-		return []problem.Violation{{In: location, Name: "request", Code: "invalid", Detail: "request is invalid"}}
+		return []problem.Violation{{In: location, Name: "request", Code: problem.CodeInvalid, Detail: "request is invalid"}}
 	}
 	out := make([]problem.Violation, 0, len(validationErrors))
 	for _, fieldErr := range validationErrors {
@@ -163,11 +163,11 @@ func violations(location string, err error) []problem.Violation {
 func code(tag string) string {
 	switch tag {
 	case "oneof":
-		return "one_of"
+		return problem.CodeOneOf
 	case "datetime", "uuid4", "provider":
-		return "format"
+		return problem.CodeFormat
 	case "required_without_all":
-		return "required"
+		return problem.CodeRequired
 	default:
 		return tag
 	}
@@ -204,7 +204,7 @@ func PathUUID(c *gin.Context, name string) (uuid.UUID, bool) {
 	value := c.Param(name)
 	id, err := uuid.Parse(value)
 	if err != nil || id.Version() != 4 {
-		problem.Write(c, problem.Validation, "One or more path parameters are invalid.", problem.Violation{In: "path", Name: name, Code: "format", Detail: name + " must be a UUIDv4"})
+		problem.Write(c, problem.Validation, "One or more path parameters are invalid.", problem.Violation{In: problem.InPath, Name: name, Code: problem.CodeFormat, Detail: name + " must be a UUIDv4"})
 		return uuid.Nil, false
 	}
 	return id, true

@@ -39,7 +39,7 @@ func (Device) Fields() []ent.Field {
 		field.String("owner_id").
 			Optional().
 			Nillable().
-			Comment("Clerk user id that owns the device; nullable during legacy backfill"),
+			Comment("Clerk user id that owns the device; unset for legacy devices, which private APIs never show"),
 		field.Bool("is_outdoor").
 			Default(false).
 			Comment("Whether the device is installed outdoors"),

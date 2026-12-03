@@ -12,13 +12,6 @@ import (
 	"go-aiq-backend/internal/platform/problem"
 )
 
-// Header names a physical device authenticates with.
-const (
-	HeaderDeviceID        = "X-Device-ID"
-	HeaderDeviceKey       = "X-Device-Key"
-	HeaderFirmwareVersion = "X-Firmware-Version"
-)
-
 const deviceIDKey = "device_internal_id"
 
 // firmwareVersionRE accepts semantic versions such as "0.2.0" or "1.4.0-rc.1".
@@ -83,7 +76,7 @@ func NormalizeFirmwareVersion(value string) string {
 func StaticBearer(token string) gin.HandlerFunc {
 	expected := []byte("Bearer " + token)
 	return func(c *gin.Context) {
-		got := []byte(c.GetHeader("Authorization"))
+		got := []byte(c.GetHeader(HeaderAuthorization))
 		if token == "" || subtle.ConstantTimeCompare(got, expected) != 1 {
 			problem.Abort(c, problem.Unauthorized, "A valid publish token is required.")
 			return
