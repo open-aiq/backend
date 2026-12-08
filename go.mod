@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	entgo.io/ent v0.14.6
 	github.com/caarlos0/env/v11 v11.4.2
-	github.com/clerk/clerk-sdk-go/v2 v2.10.0
+	github.com/clerk/clerk-sdk-go/v2 v2.11.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-playground/mold/v4 v4.5.1
 	github.com/go-playground/validator/v10 v10.30.6
@@ -15,7 +15,7 @@ require (
 	github.com/swaggo/files v1.0.1
 	github.com/swaggo/gin-swagger v1.6.1
 	github.com/swaggo/swag v1.16.6
-	github.com/yuin/goldmark v1.7.13
+	github.com/yuin/goldmark v1.8.7
 	golang.org/x/mod v0.43.0
 )
 
