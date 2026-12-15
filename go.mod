@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	entgo.io/ent v0.14.6
 	github.com/caarlos0/env/v11 v11.4.2
-	github.com/clerk/clerk-sdk-go/v2 v2.10.0
+	github.com/clerk/clerk-sdk-go/v2 v2.11.1
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-playground/mold/v4 v4.5.1
 	github.com/go-playground/validator/v10 v10.30.6
@@ -15,8 +15,8 @@ require (
 	github.com/swaggo/files v1.0.1
 	github.com/swaggo/gin-swagger v1.6.1
 	github.com/swaggo/swag v1.16.6
-	github.com/yuin/goldmark v1.7.13
-	golang.org/x/mod v0.43.0
+	github.com/yuin/goldmark v1.8.7
+	golang.org/x/mod v0.44.0
 )
 
 require (
@@ -72,12 +72,12 @@ require (
 	github.com/zclconf/go-cty-yaml v1.1.0 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.6.0 // indirect
 	golang.org/x/arch v0.28.0 // indirect
-	golang.org/x/crypto v0.58.0 // indirect
-	golang.org/x/net v0.61.0 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
-	golang.org/x/text v0.43.0 // indirect
-	golang.org/x/tools v0.52.0 // indirect
+	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
