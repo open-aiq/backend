@@ -89,7 +89,7 @@ func (h *Handler) GetPublicDeviceCurrent(c *gin.Context) {
 
 // GetPublicMapDevices godoc
 // @Summary List public devices for the community map
-// @Description Returns the latest complete sample for devices whose owners explicitly publish both readings and exact location.
+// @Description Returns the latest complete sample for devices whose owners explicitly publish both readings and exact location. city and country name the city it belongs to, within 30 km, and are left out when there is none.
 // @Tags Public
 // @Produce json
 // @Success 200 {object} PublicMapResponse

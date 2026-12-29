@@ -40,7 +40,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme swagger\:gen build build\:run build\:clean orm\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme swagger\:gen build build\:run build\:clean orm\:gen places\:gen photos\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -185,6 +185,14 @@ build\:run: build
 ## build:clean: Remove build artifacts
 build\:clean:
 	rm -rf bin/ tmp/ $(DIST)/
+
+## places:gen: Rebuild the embedded city list from GeoNames (internal/platform/place/places.tsv)
+places\:gen:
+	bash scripts/gen-places.sh
+
+## photos:gen: Rebuild the city photo list from Wikidata and Wikipedia (internal/platform/place/photos.tsv) — make photos:gen [city=<GeoNames id>]
+photos\:gen:
+	go run ./cmd/photogen $(if $(city),-only $(city))
 
 ## orm:gen: Regenerate the Ent client after editing a schema (internal/platform/ent/schema/)
 orm\:gen:

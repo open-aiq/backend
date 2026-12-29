@@ -1620,7 +1620,7 @@ const docTemplate = `{
         },
         "/public/map/devices": {
             "get": {
-                "description": "Returns the latest complete sample for devices whose owners explicitly publish both readings and exact location.",
+                "description": "Returns the latest complete sample for devices whose owners explicitly publish both readings and exact location. city and country name the city it belongs to, within 30 km, and are left out when there is none.",
                 "produces": [
                     "application/json"
                 ],
@@ -1701,6 +1701,32 @@ const docTemplate = `{
                 },
                 "temperature": {
                     "type": "number"
+                }
+            }
+        },
+        "airquality.CityPhoto": {
+            "type": "object",
+            "properties": {
+                "author": {
+                    "type": "string"
+                },
+                "focus_y": {
+                    "description": "FocusY is the height to keep in view when cropping: 0 is the top, 100 the bottom.",
+                    "type": "integer",
+                    "example": 50
+                },
+                "license": {
+                    "type": "string",
+                    "example": "CC BY-SA 4.0"
+                },
+                "license_url": {
+                    "type": "string"
+                },
+                "source_url": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
                 }
             }
         },
@@ -1817,6 +1843,17 @@ const docTemplate = `{
             "properties": {
                 "aqi": {
                     "type": "integer"
+                },
+                "city": {
+                    "type": "string",
+                    "example": "Sydney"
+                },
+                "city_photo": {
+                    "$ref": "#/definitions/airquality.CityPhoto"
+                },
+                "country": {
+                    "type": "string",
+                    "example": "AU"
                 },
                 "id": {
                     "type": "string"
