@@ -76,18 +76,33 @@ type CustomRangeResponse struct {
 	Data []DataPoint `json:"data"`
 }
 
-// PublicMapDevice is the latest complete public reading for one map-visible device.
+// PublicMapDevice is the latest complete public reading for one map-visible
+// device. City and Country are left out when no city is near.
 type PublicMapDevice struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	IsOutdoor   bool      `json:"is_outdoor"`
-	AQI         int       `json:"aqi"`
-	PM25        float64   `json:"pm2_5"`
-	Temperature float64   `json:"temperature"`
-	Lat         float64   `json:"lat"`
-	Lon         float64   `json:"lon"`
-	MeasuredAt  time.Time `json:"measured_at"`
-	Status      string    `json:"status"`
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	IsOutdoor   bool       `json:"is_outdoor"`
+	AQI         int        `json:"aqi"`
+	PM25        float64    `json:"pm2_5"`
+	Temperature float64    `json:"temperature"`
+	Lat         float64    `json:"lat"`
+	Lon         float64    `json:"lon"`
+	City        string     `json:"city,omitempty" example:"Sydney"`
+	Country     string     `json:"country,omitempty" example:"AU"`
+	CityPhoto   *CityPhoto `json:"city_photo,omitempty"`
+	MeasuredAt  time.Time  `json:"measured_at"`
+	Status      string     `json:"status"`
+}
+
+// CityPhoto is a freely licensed picture of the city. Show its credit with it.
+type CityPhoto struct {
+	URL        string `json:"url"`
+	SourceURL  string `json:"source_url"`
+	Author     string `json:"author"`
+	License    string `json:"license" example:"CC BY-SA 4.0"`
+	LicenseURL string `json:"license_url,omitempty"`
+	// FocusY is the height to keep in view when cropping: 0 is the top, 100 the bottom.
+	FocusY int `json:"focus_y" example:"50"`
 }
 
 type PublicMapResponse struct {

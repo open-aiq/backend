@@ -17,6 +17,25 @@ definitions:
       temperature:
         type: number
     type: object
+  airquality.CityPhoto:
+    properties:
+      author:
+        type: string
+      focus_y:
+        description: 'FocusY is the height to keep in view when cropping: 0 is the
+          top, 100 the bottom.'
+        example: 50
+        type: integer
+      license:
+        example: CC BY-SA 4.0
+        type: string
+      license_url:
+        type: string
+      source_url:
+        type: string
+      url:
+        type: string
+    type: object
   airquality.CurrentAirQuality:
     properties:
       aqi:
@@ -93,6 +112,14 @@ definitions:
     properties:
       aqi:
         type: integer
+      city:
+        example: Sydney
+        type: string
+      city_photo:
+        $ref: '#/definitions/airquality.CityPhoto'
+      country:
+        example: AU
+        type: string
       id:
         type: string
       is_outdoor:
@@ -1787,7 +1814,8 @@ paths:
   /public/map/devices:
     get:
       description: Returns the latest complete sample for devices whose owners explicitly
-        publish both readings and exact location.
+        publish both readings and exact location. city and country name the city it
+        belongs to, within 30 km, and are left out when there is none.
       produces:
       - application/json
       responses:

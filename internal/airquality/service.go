@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/owner"
+	"go-aiq-backend/internal/platform/place"
 )
 
 // ErrNoData is returned when no readings exist at all.
@@ -84,6 +85,8 @@ func (s *Service) GetCurrent(ctx context.Context, deviceID *uuid.UUID, scope Sco
 	}, nil
 }
 
+// GetPublicMapDevices returns the newest reading of every map-visible device,
+// with its status and the city around it.
 func (s *Service) GetPublicMapDevices(ctx context.Context) ([]PublicMapDevice, error) {
 	rows, err := s.repo.LatestPublicMapReadings(ctx)
 	if err != nil {
@@ -96,13 +99,27 @@ func (s *Service) GetPublicMapDevices(ctx context.Context) ([]PublicMapDevice, e
 		if now.Sub(row.MeasuredAt) > offlineThreshold {
 			status = StatusOffline
 		}
+		city, _ := place.Nearby(row.Lat, row.Lon)
 		devices = append(devices, PublicMapDevice{
 			ID: row.ID.String(), Name: row.Name, IsOutdoor: row.IsOutdoor,
 			AQI: row.AQI, PM25: row.PM25, Temperature: row.Temperature,
-			Lat: row.Lat, Lon: row.Lon, MeasuredAt: row.MeasuredAt, Status: status,
+			Lat: row.Lat, Lon: row.Lon, City: city.City, Country: city.Country, CityPhoto: cityPhoto(city),
+			MeasuredAt: row.MeasuredAt, Status: status,
 		})
 	}
 	return devices, nil
+}
+
+func cityPhoto(p place.Place) *CityPhoto {
+	photo, ok := p.Photo()
+	if !ok {
+		return nil
+	}
+	return &CityPhoto{
+		URL: photo.URL, SourceURL: photo.SourceURL,
+		Author: photo.Author, License: photo.License, LicenseURL: photo.LicenseURL,
+		FocusY: photo.FocusY,
+	}
 }
 
 // timelineSpec defines how a timeline value maps to a query window, a

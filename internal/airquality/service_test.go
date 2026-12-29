@@ -51,6 +51,15 @@ func TestGetPublicMapDevicesAssignsStatusAndFields(t *testing.T) {
 	if devices[0].ID != onlineID.String() || devices[0].Status != StatusOnline || devices[0].PM25 != 8.5 {
 		t.Fatalf("unexpected online device: %#v", devices[0])
 	}
+	if devices[0].City != "Karachi" || devices[0].Country != "PK" {
+		t.Fatalf("got city %q %q, want Karachi PK", devices[0].City, devices[0].Country)
+	}
+	if devices[0].CityPhoto == nil || devices[1].CityPhoto != nil {
+		t.Fatalf("got photos %v and %v, want one for Karachi only", devices[0].CityPhoto, devices[1].CityPhoto)
+	}
+	if devices[1].City != "" || devices[1].Country != "" {
+		t.Fatalf("got city %q %q for a device near none", devices[1].City, devices[1].Country)
+	}
 	if devices[1].ID != offlineID.String() || devices[1].Status != StatusOffline || !devices[1].IsOutdoor {
 		t.Fatalf("unexpected offline device: %#v", devices[1])
 	}
