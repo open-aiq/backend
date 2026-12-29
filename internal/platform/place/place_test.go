@@ -34,6 +34,7 @@ func TestNearby(t *testing.T) {
 		{"Karachi", 24.8607, 67.0011, "Karachi", "PK", true},
 		{"Lahore", 31.5204, 74.3587, "Lahore", "PK", true},
 		{"Islamabad, beside a larger city", 33.7294, 73.0931, "Islamabad", "PK", true},
+		{"Islamabad's E-11, between the two", 33.70, 72.98, "Islamabad", "PK", true},
 		{"Rawalpindi, beside the capital", 33.5973, 73.0479, "Rawalpindi", "PK", true},
 		{"too far from any city", -25.3444, 131.0369, "", "", false},
 		{"open ocean", 0, 0, "", "", false},

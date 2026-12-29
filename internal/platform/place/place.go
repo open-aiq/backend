@@ -21,6 +21,11 @@ const RadiusKm = 30.0
 // place can't win just because the coordinate is right on its centre.
 const coreKm = 3.0
 
+// distancePower is how strongly distance counts against size. Lower, and
+// Rawalpindi takes Islamabad's western sectors; higher, and Parramatta stops
+// counting as Sydney.
+const distancePower = 2.7
+
 const (
 	earthRadiusKm = 6371.0
 	kmPerDegree   = earthRadiusKm * math.Pi / 180
@@ -53,9 +58,10 @@ var places = sync.OnceValue(func() []entry {
 })
 
 // Nearby names the city a coordinate belongs to, among those within RadiusKm.
-// Size counts for a place and distance against it (population / distance²), so
-// a suburb goes to its city while two real cities side by side, such as
-// Islamabad and Rawalpindi, each keep their own. ok is false when none is near.
+// Size counts for a place and distance against it
+// (population / distance^distancePower), so a suburb goes to its city while two
+// real cities side by side, such as Islamabad and Rawalpindi, each keep their
+// own centre. Near their border it's a guess. ok is false when none is near.
 func Nearby(lat, lon float64) (p Place, ok bool) {
 	best := 0.0
 	for _, e := range places() {
@@ -67,7 +73,7 @@ func Nearby(lat, lon float64) (p Place, ok bool) {
 		if d > RadiusKm {
 			continue
 		}
-		if pull := e.population / math.Pow(math.Max(d, coreKm), 2); pull > best {
+		if pull := e.population / math.Pow(math.Max(d, coreKm), distancePower); pull > best {
 			best, p, ok = pull, e.Place, true
 		}
 	}
