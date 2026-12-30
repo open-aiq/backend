@@ -1,4 +1,4 @@
-h1:lGIzla5Z/hCojfdNyLQSvBsDbLoHrgznVYXViQKSh9o=
+h1:WIafOe9RL9a0M9cbOlh0LOgn2dKbPrHJjSVsKeZ9O0c=
 20260906020932_init.sql h1:v9kvK4dWra+xnznbZsHG6l5FEwQkpyNn7m5RHJfAVuo=
 20260906220633_add_public_location_consent.sql h1:9Sp3FnuLM70sWdK+Kt48IW0jpvGPHBhzZyxFY0tjMYw=
 20260915152825_cascade_device_readings.sql h1:nIgX+/VFzEGX6eFIXC+QKp+GMGPshUuJ0ib3yRC2muk=
@@ -6,3 +6,4 @@ h1:lGIzla5Z/hCojfdNyLQSvBsDbLoHrgznVYXViQKSh9o=
 20261104071046_device_logs.sql h1:NQk06xqMRgREhdDoigmH1ebvGB80JlKRT+IsAYv5szM=
 20261104071136_firmware_ota.sql h1:5hH2UJk91C4Alyj7QkyBAtP9OZHhJ0BtcNIC+8LQEEU=
 20261130120000_ota_job_one_active.sql h1:hA51prmXu9vppoRFpnoUXMHpAZbIWJCC+HMOq4wEBR4=
+20261230000659_location_logs.sql h1:G6QihJECF6rDSINny3md4705R/NzkAwUwB4KWhHr3QM=

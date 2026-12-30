@@ -41,6 +41,8 @@ const (
 	EdgeOtaJobs = "ota_jobs"
 	// EdgeLogs holds the string denoting the logs edge name in mutations.
 	EdgeLogs = "logs"
+	// EdgeLocationLogs holds the string denoting the location_logs edge name in mutations.
+	EdgeLocationLogs = "location_logs"
 	// Table holds the table name of the device in the database.
 	Table = "devices"
 	// ReadingsTable is the table that holds the readings relation/edge.
@@ -64,6 +66,13 @@ const (
 	LogsInverseTable = "device_logs"
 	// LogsColumn is the table column denoting the logs relation/edge.
 	LogsColumn = "device_id"
+	// LocationLogsTable is the table that holds the location_logs relation/edge.
+	LocationLogsTable = "location_logs"
+	// LocationLogsInverseTable is the table name for the LocationLog entity.
+	// It exists in this package in order to avoid circular dependency with the "locationlog" package.
+	LocationLogsInverseTable = "location_logs"
+	// LocationLogsColumn is the table column denoting the location_logs relation/edge.
+	LocationLogsColumn = "device_id"
 )
 
 // Columns holds all SQL columns for device fields.
@@ -215,6 +224,20 @@ func ByLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByLocationLogsCount orders the results by location_logs count.
+func ByLocationLogsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newLocationLogsStep(), opts...)
+	}
+}
+
+// ByLocationLogs orders the results by location_logs terms.
+func ByLocationLogs(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newLocationLogsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newReadingsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
@@ -234,5 +257,12 @@ func newLogsStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(LogsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, LogsTable, LogsColumn),
+	)
+}
+func newLocationLogsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(LocationLogsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, LocationLogsTable, LocationLogsColumn),
 	)
 }

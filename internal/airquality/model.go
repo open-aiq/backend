@@ -14,11 +14,14 @@ type AirQuality struct {
 	HeatIndex   float64 `json:"heat_index"`
 }
 
-// Location is the latest known location fix of the sensor.
+// Location is where the device is: the newest entry of its location log. It
+// leaves out the address, because public responses carry it too.
 type Location struct {
-	Lat       float64   `json:"lat" example:"24.8607"`
-	Lon       float64   `json:"lon" example:"67.0011"`
-	Provider  string    `json:"provider" example:"mobile"`
+	Lat float64 `json:"lat" example:"24.8607"`
+	Lon float64 `json:"lon" example:"67.0011"`
+	// Provider is who sent the location: "monitor" or "app".
+	Provider string `json:"provider" example:"app"`
+	// Timestamp is when the location was taken.
 	Timestamp time.Time `json:"timestamp"`
 }
 

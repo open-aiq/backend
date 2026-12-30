@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicereading"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/predicate"
 	"math"
 
@@ -20,12 +21,13 @@ import (
 // DeviceReadingQuery is the builder for querying DeviceReading entities.
 type DeviceReadingQuery struct {
 	config
-	ctx        *QueryContext
-	order      []devicereading.OrderOption
-	inters     []Interceptor
-	predicates []predicate.DeviceReading
-	withDevice *DeviceQuery
-	modifiers  []func(*sql.Selector)
+	ctx             *QueryContext
+	order           []devicereading.OrderOption
+	inters          []Interceptor
+	predicates      []predicate.DeviceReading
+	withDevice      *DeviceQuery
+	withLocationLog *LocationLogQuery
+	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -77,6 +79,28 @@ func (_q *DeviceReadingQuery) QueryDevice() *DeviceQuery {
 			sqlgraph.From(devicereading.Table, devicereading.FieldID, selector),
 			sqlgraph.To(device.Table, device.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, devicereading.DeviceTable, devicereading.DeviceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryLocationLog chains the current query on the "location_log" edge.
+func (_q *DeviceReadingQuery) QueryLocationLog() *LocationLogQuery {
+	query := (&LocationLogClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(devicereading.Table, devicereading.FieldID, selector),
+			sqlgraph.To(locationlog.Table, locationlog.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, devicereading.LocationLogTable, devicereading.LocationLogColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -271,12 +295,13 @@ func (_q *DeviceReadingQuery) Clone() *DeviceReadingQuery {
 		return nil
 	}
 	return &DeviceReadingQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]devicereading.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.DeviceReading{}, _q.predicates...),
-		withDevice: _q.withDevice.Clone(),
+		config:          _q.config,
+		ctx:             _q.ctx.Clone(),
+		order:           append([]devicereading.OrderOption{}, _q.order...),
+		inters:          append([]Interceptor{}, _q.inters...),
+		predicates:      append([]predicate.DeviceReading{}, _q.predicates...),
+		withDevice:      _q.withDevice.Clone(),
+		withLocationLog: _q.withLocationLog.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -292,6 +317,17 @@ func (_q *DeviceReadingQuery) WithDevice(opts ...func(*DeviceQuery)) *DeviceRead
 		opt(query)
 	}
 	_q.withDevice = query
+	return _q
+}
+
+// WithLocationLog tells the query-builder to eager-load the nodes that are connected to
+// the "location_log" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DeviceReadingQuery) WithLocationLog(opts ...func(*LocationLogQuery)) *DeviceReadingQuery {
+	query := (&LocationLogClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withLocationLog = query
 	return _q
 }
 
@@ -373,8 +409,9 @@ func (_q *DeviceReadingQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	var (
 		nodes       = []*DeviceReading{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withDevice != nil,
+			_q.withLocationLog != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -404,6 +441,12 @@ func (_q *DeviceReadingQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 			return nil, err
 		}
 	}
+	if query := _q.withLocationLog; query != nil {
+		if err := _q.loadLocationLog(ctx, query, nodes, nil,
+			func(n *DeviceReading, e *LocationLog) { n.Edges.LocationLog = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -429,6 +472,38 @@ func (_q *DeviceReadingQuery) loadDevice(ctx context.Context, query *DeviceQuery
 		nodes, ok := nodeids[n.ID]
 		if !ok {
 			return fmt.Errorf(`unexpected foreign-key "device_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *DeviceReadingQuery) loadLocationLog(ctx context.Context, query *LocationLogQuery, nodes []*DeviceReading, init func(*DeviceReading), assign func(*DeviceReading, *LocationLog)) error {
+	ids := make([]int64, 0, len(nodes))
+	nodeids := make(map[int64][]*DeviceReading)
+	for i := range nodes {
+		if nodes[i].LocationLogID == nil {
+			continue
+		}
+		fk := *nodes[i].LocationLogID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(locationlog.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "location_log_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -467,6 +542,9 @@ func (_q *DeviceReadingQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withDevice != nil {
 			_spec.Node.AddColumnOnce(devicereading.FieldDeviceID)
+		}
+		if _q.withLocationLog != nil {
+			_spec.Node.AddColumnOnce(devicereading.FieldLocationLogID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

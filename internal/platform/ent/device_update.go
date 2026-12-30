@@ -9,6 +9,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	"go-aiq-backend/internal/platform/ent/predicate"
 	"time"
@@ -194,6 +195,21 @@ func (_u *DeviceUpdate) AddLogs(v ...*DeviceLog) *DeviceUpdate {
 	return _u.AddLogIDs(ids...)
 }
 
+// AddLocationLogIDs adds the "location_logs" edge to the LocationLog entity by IDs.
+func (_u *DeviceUpdate) AddLocationLogIDs(ids ...int64) *DeviceUpdate {
+	_u.mutation.AddLocationLogIDs(ids...)
+	return _u
+}
+
+// AddLocationLogs adds the "location_logs" edges to the LocationLog entity.
+func (_u *DeviceUpdate) AddLocationLogs(v ...*LocationLog) *DeviceUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddLocationLogIDs(ids...)
+}
+
 // Mutation returns the DeviceMutation object of the builder.
 func (_u *DeviceUpdate) Mutation() *DeviceMutation {
 	return _u.mutation
@@ -260,6 +276,27 @@ func (_u *DeviceUpdate) RemoveLogs(v ...*DeviceLog) *DeviceUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLogIDs(ids...)
+}
+
+// ClearLocationLogs clears all "location_logs" edges to the LocationLog entity.
+func (_u *DeviceUpdate) ClearLocationLogs() *DeviceUpdate {
+	_u.mutation.ClearLocationLogs()
+	return _u
+}
+
+// RemoveLocationLogIDs removes the "location_logs" edge to LocationLog entities by IDs.
+func (_u *DeviceUpdate) RemoveLocationLogIDs(ids ...int64) *DeviceUpdate {
+	_u.mutation.RemoveLocationLogIDs(ids...)
+	return _u
+}
+
+// RemoveLocationLogs removes "location_logs" edges to LocationLog entities.
+func (_u *DeviceUpdate) RemoveLocationLogs(v ...*LocationLog) *DeviceUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveLocationLogIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -501,6 +538,51 @@ func (_u *DeviceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.LocationLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedLocationLogsIDs(); len(nodes) > 0 && !_u.mutation.LocationLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.LocationLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -684,6 +766,21 @@ func (_u *DeviceUpdateOne) AddLogs(v ...*DeviceLog) *DeviceUpdateOne {
 	return _u.AddLogIDs(ids...)
 }
 
+// AddLocationLogIDs adds the "location_logs" edge to the LocationLog entity by IDs.
+func (_u *DeviceUpdateOne) AddLocationLogIDs(ids ...int64) *DeviceUpdateOne {
+	_u.mutation.AddLocationLogIDs(ids...)
+	return _u
+}
+
+// AddLocationLogs adds the "location_logs" edges to the LocationLog entity.
+func (_u *DeviceUpdateOne) AddLocationLogs(v ...*LocationLog) *DeviceUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddLocationLogIDs(ids...)
+}
+
 // Mutation returns the DeviceMutation object of the builder.
 func (_u *DeviceUpdateOne) Mutation() *DeviceMutation {
 	return _u.mutation
@@ -750,6 +847,27 @@ func (_u *DeviceUpdateOne) RemoveLogs(v ...*DeviceLog) *DeviceUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveLogIDs(ids...)
+}
+
+// ClearLocationLogs clears all "location_logs" edges to the LocationLog entity.
+func (_u *DeviceUpdateOne) ClearLocationLogs() *DeviceUpdateOne {
+	_u.mutation.ClearLocationLogs()
+	return _u
+}
+
+// RemoveLocationLogIDs removes the "location_logs" edge to LocationLog entities by IDs.
+func (_u *DeviceUpdateOne) RemoveLocationLogIDs(ids ...int64) *DeviceUpdateOne {
+	_u.mutation.RemoveLocationLogIDs(ids...)
+	return _u
+}
+
+// RemoveLocationLogs removes "location_logs" edges to LocationLog entities.
+func (_u *DeviceUpdateOne) RemoveLocationLogs(v ...*LocationLog) *DeviceUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveLocationLogIDs(ids...)
 }
 
 // Where appends a list predicates to the DeviceUpdate builder.
@@ -1014,6 +1132,51 @@ func (_u *DeviceUpdateOne) sqlSave(ctx context.Context) (_node *Device, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(devicelog.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.LocationLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedLocationLogsIDs(); len(nodes) > 0 && !_u.mutation.LocationLogsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.LocationLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

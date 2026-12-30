@@ -10,6 +10,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	"reflect"
 	"sync"
@@ -81,6 +82,7 @@ func checkColumn(t, c string) error {
 			devicelog.Table:       devicelog.ValidColumn,
 			devicereading.Table:   devicereading.ValidColumn,
 			firmwarerelease.Table: firmwarerelease.ValidColumn,
+			locationlog.Table:     locationlog.ValidColumn,
 			otajob.Table:          otajob.ValidColumn,
 		})
 	})

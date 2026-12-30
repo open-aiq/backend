@@ -12,7 +12,7 @@
 #   - previous 12 months: every 6 hours
 #
 # PM2.5 follows a daily sine wave plus noise; PM1.0/PM10 and AQI are derived
-# from it; temperature peaks mid-afternoon. A final row carries a location fix.
+# from it; temperature peaks mid-afternoon. A location log entry places it in Karachi.
 # By default the selected development device is also made public and opted in
 # to exact location sharing so it appears on the community map. Pass map=false
 # to preserve its current visibility settings.
@@ -99,15 +99,23 @@ FROM (
 	) AS series
 ) AS sample;
 
--- Latest reading carries a location fix (Karachi) from a paired mobile.
+-- Place the device in Karachi, then add a latest reading taken there.
+WITH location AS (
+	INSERT INTO location_logs
+		(device_id, lat, lon, address, source, taken_at, created_at)
+	VALUES
+		(:'dev_id'::uuid, 24.8607, 67.0011, 'Karachi, Pakistan', 'app', now(), now())
+	RETURNING id
+)
 INSERT INTO device_readings
 	(device_id, pm1_0, pm2_5, pm10_0, pms_provider, aqi,
 	 temperature, humidity, heat_index, temperature_provider,
-	 lat, lon, location_provider, created_at)
-VALUES
-	(:'dev_id'::uuid, 18.2, 30.4, 45.8, 'pms5003', 64,
-	 31.5, 58.0, 35.9, 'sht30',
-	 24.8607, 67.0011, 'mobile', now());
+	 location_log_id, created_at)
+SELECT
+	:'dev_id'::uuid, 18.2, 30.4, 45.8, 'pms5003', 64,
+	31.5, 58.0, 35.9, 'sht30',
+	id, now()
+FROM location;
 
 SELECT count(*) AS total_readings FROM device_readings WHERE device_id = :'dev_id'::uuid;
 SQL

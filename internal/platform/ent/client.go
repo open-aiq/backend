@@ -15,6 +15,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 
 	"entgo.io/ent"
@@ -37,6 +38,8 @@ type Client struct {
 	DeviceReading *DeviceReadingClient
 	// FirmwareRelease is the client for interacting with the FirmwareRelease builders.
 	FirmwareRelease *FirmwareReleaseClient
+	// LocationLog is the client for interacting with the LocationLog builders.
+	LocationLog *LocationLogClient
 	// OtaJob is the client for interacting with the OtaJob builders.
 	OtaJob *OtaJobClient
 }
@@ -54,6 +57,7 @@ func (c *Client) init() {
 	c.DeviceLog = NewDeviceLogClient(c.config)
 	c.DeviceReading = NewDeviceReadingClient(c.config)
 	c.FirmwareRelease = NewFirmwareReleaseClient(c.config)
+	c.LocationLog = NewLocationLogClient(c.config)
 	c.OtaJob = NewOtaJobClient(c.config)
 }
 
@@ -151,6 +155,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		DeviceLog:       NewDeviceLogClient(cfg),
 		DeviceReading:   NewDeviceReadingClient(cfg),
 		FirmwareRelease: NewFirmwareReleaseClient(cfg),
+		LocationLog:     NewLocationLogClient(cfg),
 		OtaJob:          NewOtaJobClient(cfg),
 	}, nil
 }
@@ -175,6 +180,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		DeviceLog:       NewDeviceLogClient(cfg),
 		DeviceReading:   NewDeviceReadingClient(cfg),
 		FirmwareRelease: NewFirmwareReleaseClient(cfg),
+		LocationLog:     NewLocationLogClient(cfg),
 		OtaJob:          NewOtaJobClient(cfg),
 	}, nil
 }
@@ -204,21 +210,23 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.Device.Use(hooks...)
-	c.DeviceLog.Use(hooks...)
-	c.DeviceReading.Use(hooks...)
-	c.FirmwareRelease.Use(hooks...)
-	c.OtaJob.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.Device, c.DeviceLog, c.DeviceReading, c.FirmwareRelease, c.LocationLog,
+		c.OtaJob,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.Device.Intercept(interceptors...)
-	c.DeviceLog.Intercept(interceptors...)
-	c.DeviceReading.Intercept(interceptors...)
-	c.FirmwareRelease.Intercept(interceptors...)
-	c.OtaJob.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.Device, c.DeviceLog, c.DeviceReading, c.FirmwareRelease, c.LocationLog,
+		c.OtaJob,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -232,6 +240,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.DeviceReading.mutate(ctx, m)
 	case *FirmwareReleaseMutation:
 		return c.FirmwareRelease.mutate(ctx, m)
+	case *LocationLogMutation:
+		return c.LocationLog.mutate(ctx, m)
 	case *OtaJobMutation:
 		return c.OtaJob.mutate(ctx, m)
 	default:
@@ -388,6 +398,22 @@ func (c *DeviceClient) QueryLogs(_m *Device) *DeviceLogQuery {
 			sqlgraph.From(device.Table, device.FieldID, id),
 			sqlgraph.To(devicelog.Table, devicelog.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, device.LogsTable, device.LogsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryLocationLogs queries the location_logs edge of a Device.
+func (c *DeviceClient) QueryLocationLogs(_m *Device) *LocationLogQuery {
+	query := (&LocationLogClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(device.Table, device.FieldID, id),
+			sqlgraph.To(locationlog.Table, locationlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, device.LocationLogsTable, device.LocationLogsColumn),
 		)
 		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
 		return fromV, nil
@@ -693,6 +719,22 @@ func (c *DeviceReadingClient) QueryDevice(_m *DeviceReading) *DeviceQuery {
 	return query
 }
 
+// QueryLocationLog queries the location_log edge of a DeviceReading.
+func (c *DeviceReadingClient) QueryLocationLog(_m *DeviceReading) *LocationLogQuery {
+	query := (&LocationLogClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(devicereading.Table, devicereading.FieldID, id),
+			sqlgraph.To(locationlog.Table, locationlog.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, devicereading.LocationLogTable, devicereading.LocationLogColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DeviceReadingClient) Hooks() []Hook {
 	return c.hooks.DeviceReading
@@ -867,6 +909,171 @@ func (c *FirmwareReleaseClient) mutate(ctx context.Context, m *FirmwareReleaseMu
 	}
 }
 
+// LocationLogClient is a client for the LocationLog schema.
+type LocationLogClient struct {
+	config
+}
+
+// NewLocationLogClient returns a client for the LocationLog from the given config.
+func NewLocationLogClient(c config) *LocationLogClient {
+	return &LocationLogClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `locationlog.Hooks(f(g(h())))`.
+func (c *LocationLogClient) Use(hooks ...Hook) {
+	c.hooks.LocationLog = append(c.hooks.LocationLog, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `locationlog.Intercept(f(g(h())))`.
+func (c *LocationLogClient) Intercept(interceptors ...Interceptor) {
+	c.inters.LocationLog = append(c.inters.LocationLog, interceptors...)
+}
+
+// Create returns a builder for creating a LocationLog entity.
+func (c *LocationLogClient) Create() *LocationLogCreate {
+	mutation := newLocationLogMutation(c.config, OpCreate)
+	return &LocationLogCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of LocationLog entities.
+func (c *LocationLogClient) CreateBulk(builders ...*LocationLogCreate) *LocationLogCreateBulk {
+	return &LocationLogCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *LocationLogClient) MapCreateBulk(slice any, setFunc func(*LocationLogCreate, int)) *LocationLogCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &LocationLogCreateBulk{err: fmt.Errorf("calling to LocationLogClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*LocationLogCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &LocationLogCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for LocationLog.
+func (c *LocationLogClient) Update() *LocationLogUpdate {
+	mutation := newLocationLogMutation(c.config, OpUpdate)
+	return &LocationLogUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *LocationLogClient) UpdateOne(_m *LocationLog) *LocationLogUpdateOne {
+	mutation := newLocationLogMutation(c.config, OpUpdateOne, withLocationLog(_m))
+	return &LocationLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *LocationLogClient) UpdateOneID(id int64) *LocationLogUpdateOne {
+	mutation := newLocationLogMutation(c.config, OpUpdateOne, withLocationLogID(id))
+	return &LocationLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for LocationLog.
+func (c *LocationLogClient) Delete() *LocationLogDelete {
+	mutation := newLocationLogMutation(c.config, OpDelete)
+	return &LocationLogDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *LocationLogClient) DeleteOne(_m *LocationLog) *LocationLogDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *LocationLogClient) DeleteOneID(id int64) *LocationLogDeleteOne {
+	builder := c.Delete().Where(locationlog.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &LocationLogDeleteOne{builder}
+}
+
+// Query returns a query builder for LocationLog.
+func (c *LocationLogClient) Query() *LocationLogQuery {
+	return &LocationLogQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeLocationLog},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a LocationLog entity by its id.
+func (c *LocationLogClient) Get(ctx context.Context, id int64) (*LocationLog, error) {
+	return c.Query().Where(locationlog.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *LocationLogClient) GetX(ctx context.Context, id int64) *LocationLog {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryDevice queries the device edge of a LocationLog.
+func (c *LocationLogClient) QueryDevice(_m *LocationLog) *DeviceQuery {
+	query := (&DeviceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(locationlog.Table, locationlog.FieldID, id),
+			sqlgraph.To(device.Table, device.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, locationlog.DeviceTable, locationlog.DeviceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryReadings queries the readings edge of a LocationLog.
+func (c *LocationLogClient) QueryReadings(_m *LocationLog) *DeviceReadingQuery {
+	query := (&DeviceReadingClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(locationlog.Table, locationlog.FieldID, id),
+			sqlgraph.To(devicereading.Table, devicereading.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, locationlog.ReadingsTable, locationlog.ReadingsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *LocationLogClient) Hooks() []Hook {
+	return c.hooks.LocationLog
+}
+
+// Interceptors returns the client interceptors.
+func (c *LocationLogClient) Interceptors() []Interceptor {
+	return c.inters.LocationLog
+}
+
+func (c *LocationLogClient) mutate(ctx context.Context, m *LocationLogMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&LocationLogCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&LocationLogUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&LocationLogUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&LocationLogDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown LocationLog mutation op: %q", m.Op())
+	}
+}
+
 // OtaJobClient is a client for the OtaJob schema.
 type OtaJobClient struct {
 	config
@@ -1035,9 +1242,11 @@ func (c *OtaJobClient) mutate(ctx context.Context, m *OtaJobMutation) (Value, er
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Device, DeviceLog, DeviceReading, FirmwareRelease, OtaJob []ent.Hook
+		Device, DeviceLog, DeviceReading, FirmwareRelease, LocationLog,
+		OtaJob []ent.Hook
 	}
 	inters struct {
-		Device, DeviceLog, DeviceReading, FirmwareRelease, OtaJob []ent.Interceptor
+		Device, DeviceLog, DeviceReading, FirmwareRelease, LocationLog,
+		OtaJob []ent.Interceptor
 	}
 )

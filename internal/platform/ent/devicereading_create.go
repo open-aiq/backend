@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicereading"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"time"
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -82,6 +83,20 @@ func (_c *DeviceReadingCreate) SetTemperatureProvider(v string) *DeviceReadingCr
 	return _c
 }
 
+// SetLocationLogID sets the "location_log_id" field.
+func (_c *DeviceReadingCreate) SetLocationLogID(v int64) *DeviceReadingCreate {
+	_c.mutation.SetLocationLogID(v)
+	return _c
+}
+
+// SetNillableLocationLogID sets the "location_log_id" field if the given value is not nil.
+func (_c *DeviceReadingCreate) SetNillableLocationLogID(v *int64) *DeviceReadingCreate {
+	if v != nil {
+		_c.SetLocationLogID(*v)
+	}
+	return _c
+}
+
 // SetLat sets the "lat" field.
 func (_c *DeviceReadingCreate) SetLat(v float64) *DeviceReadingCreate {
 	_c.mutation.SetLat(v)
@@ -141,6 +156,11 @@ func (_c *DeviceReadingCreate) SetNillableCreatedAt(v *time.Time) *DeviceReading
 // SetDevice sets the "device" edge to the Device entity.
 func (_c *DeviceReadingCreate) SetDevice(v *Device) *DeviceReadingCreate {
 	return _c.SetDeviceID(v.ID)
+}
+
+// SetLocationLog sets the "location_log" edge to the LocationLog entity.
+func (_c *DeviceReadingCreate) SetLocationLog(v *LocationLog) *DeviceReadingCreate {
+	return _c.SetLocationLogID(v.ID)
 }
 
 // Mutation returns the DeviceReadingMutation object of the builder.
@@ -360,6 +380,23 @@ func (_c *DeviceReadingCreate) createSpec() (*DeviceReading, *sqlgraph.CreateSpe
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.DeviceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.LocationLogIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   devicereading.LocationLogTable,
+			Columns: []string{devicereading.LocationLogColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.LocationLogID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

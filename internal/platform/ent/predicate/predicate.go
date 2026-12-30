@@ -18,5 +18,8 @@ type DeviceReading func(*sql.Selector)
 // FirmwareRelease is the predicate function for firmwarerelease builders.
 type FirmwareRelease func(*sql.Selector)
 
+// LocationLog is the predicate function for locationlog builders.
+type LocationLog func(*sql.Selector)
+
 // OtaJob is the predicate function for otajob builders.
 type OtaJob func(*sql.Selector)

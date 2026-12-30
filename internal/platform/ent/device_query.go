@@ -9,6 +9,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	"go-aiq-backend/internal/platform/ent/predicate"
 	"math"
@@ -23,14 +24,15 @@ import (
 // DeviceQuery is the builder for querying Device entities.
 type DeviceQuery struct {
 	config
-	ctx          *QueryContext
-	order        []device.OrderOption
-	inters       []Interceptor
-	predicates   []predicate.Device
-	withReadings *DeviceReadingQuery
-	withOtaJobs  *OtaJobQuery
-	withLogs     *DeviceLogQuery
-	modifiers    []func(*sql.Selector)
+	ctx              *QueryContext
+	order            []device.OrderOption
+	inters           []Interceptor
+	predicates       []predicate.Device
+	withReadings     *DeviceReadingQuery
+	withOtaJobs      *OtaJobQuery
+	withLogs         *DeviceLogQuery
+	withLocationLogs *LocationLogQuery
+	modifiers        []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -126,6 +128,28 @@ func (_q *DeviceQuery) QueryLogs() *DeviceLogQuery {
 			sqlgraph.From(device.Table, device.FieldID, selector),
 			sqlgraph.To(devicelog.Table, devicelog.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, device.LogsTable, device.LogsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryLocationLogs chains the current query on the "location_logs" edge.
+func (_q *DeviceQuery) QueryLocationLogs() *LocationLogQuery {
+	query := (&LocationLogClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(device.Table, device.FieldID, selector),
+			sqlgraph.To(locationlog.Table, locationlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, device.LocationLogsTable, device.LocationLogsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -320,14 +344,15 @@ func (_q *DeviceQuery) Clone() *DeviceQuery {
 		return nil
 	}
 	return &DeviceQuery{
-		config:       _q.config,
-		ctx:          _q.ctx.Clone(),
-		order:        append([]device.OrderOption{}, _q.order...),
-		inters:       append([]Interceptor{}, _q.inters...),
-		predicates:   append([]predicate.Device{}, _q.predicates...),
-		withReadings: _q.withReadings.Clone(),
-		withOtaJobs:  _q.withOtaJobs.Clone(),
-		withLogs:     _q.withLogs.Clone(),
+		config:           _q.config,
+		ctx:              _q.ctx.Clone(),
+		order:            append([]device.OrderOption{}, _q.order...),
+		inters:           append([]Interceptor{}, _q.inters...),
+		predicates:       append([]predicate.Device{}, _q.predicates...),
+		withReadings:     _q.withReadings.Clone(),
+		withOtaJobs:      _q.withOtaJobs.Clone(),
+		withLogs:         _q.withLogs.Clone(),
+		withLocationLogs: _q.withLocationLogs.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -365,6 +390,17 @@ func (_q *DeviceQuery) WithLogs(opts ...func(*DeviceLogQuery)) *DeviceQuery {
 		opt(query)
 	}
 	_q.withLogs = query
+	return _q
+}
+
+// WithLocationLogs tells the query-builder to eager-load the nodes that are connected to
+// the "location_logs" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DeviceQuery) WithLocationLogs(opts ...func(*LocationLogQuery)) *DeviceQuery {
+	query := (&LocationLogClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withLocationLogs = query
 	return _q
 }
 
@@ -446,10 +482,11 @@ func (_q *DeviceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Devic
 	var (
 		nodes       = []*Device{}
 		_spec       = _q.querySpec()
-		loadedTypes = [3]bool{
+		loadedTypes = [4]bool{
 			_q.withReadings != nil,
 			_q.withOtaJobs != nil,
 			_q.withLogs != nil,
+			_q.withLocationLogs != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -491,6 +528,13 @@ func (_q *DeviceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Devic
 		if err := _q.loadLogs(ctx, query, nodes,
 			func(n *Device) { n.Edges.Logs = []*DeviceLog{} },
 			func(n *Device, e *DeviceLog) { n.Edges.Logs = append(n.Edges.Logs, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withLocationLogs; query != nil {
+		if err := _q.loadLocationLogs(ctx, query, nodes,
+			func(n *Device) { n.Edges.LocationLogs = []*LocationLog{} },
+			func(n *Device, e *LocationLog) { n.Edges.LocationLogs = append(n.Edges.LocationLogs, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -572,6 +616,36 @@ func (_q *DeviceQuery) loadLogs(ctx context.Context, query *DeviceLogQuery, node
 	}
 	query.Where(predicate.DeviceLog(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(device.LogsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.DeviceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "device_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *DeviceQuery) loadLocationLogs(ctx context.Context, query *LocationLogQuery, nodes []*Device, init func(*Device), assign func(*Device, *LocationLog)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[uuid.UUID]*Device)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(locationlog.FieldDeviceID)
+	}
+	query.Where(predicate.LocationLog(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(device.LocationLogsColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

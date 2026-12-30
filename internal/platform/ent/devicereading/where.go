@@ -106,6 +106,11 @@ func TemperatureProvider(v string) predicate.DeviceReading {
 	return predicate.DeviceReading(sql.FieldEQ(FieldTemperatureProvider, v))
 }
 
+// LocationLogID applies equality check predicate on the "location_log_id" field. It's identical to LocationLogIDEQ.
+func LocationLogID(v int64) predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldEQ(FieldLocationLogID, v))
+}
+
 // Lat applies equality check predicate on the "lat" field. It's identical to LatEQ.
 func Lat(v float64) predicate.DeviceReading {
 	return predicate.DeviceReading(sql.FieldEQ(FieldLat, v))
@@ -556,6 +561,36 @@ func TemperatureProviderContainsFold(v string) predicate.DeviceReading {
 	return predicate.DeviceReading(sql.FieldContainsFold(FieldTemperatureProvider, v))
 }
 
+// LocationLogIDEQ applies the EQ predicate on the "location_log_id" field.
+func LocationLogIDEQ(v int64) predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldEQ(FieldLocationLogID, v))
+}
+
+// LocationLogIDNEQ applies the NEQ predicate on the "location_log_id" field.
+func LocationLogIDNEQ(v int64) predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldNEQ(FieldLocationLogID, v))
+}
+
+// LocationLogIDIn applies the In predicate on the "location_log_id" field.
+func LocationLogIDIn(vs ...int64) predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldIn(FieldLocationLogID, vs...))
+}
+
+// LocationLogIDNotIn applies the NotIn predicate on the "location_log_id" field.
+func LocationLogIDNotIn(vs ...int64) predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldNotIn(FieldLocationLogID, vs...))
+}
+
+// LocationLogIDIsNil applies the IsNil predicate on the "location_log_id" field.
+func LocationLogIDIsNil() predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldIsNull(FieldLocationLogID))
+}
+
+// LocationLogIDNotNil applies the NotNil predicate on the "location_log_id" field.
+func LocationLogIDNotNil() predicate.DeviceReading {
+	return predicate.DeviceReading(sql.FieldNotNull(FieldLocationLogID))
+}
+
 // LatEQ applies the EQ predicate on the "lat" field.
 func LatEQ(v float64) predicate.DeviceReading {
 	return predicate.DeviceReading(sql.FieldEQ(FieldLat, v))
@@ -786,6 +821,29 @@ func HasDevice() predicate.DeviceReading {
 func HasDeviceWith(preds ...predicate.Device) predicate.DeviceReading {
 	return predicate.DeviceReading(func(s *sql.Selector) {
 		step := newDeviceStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasLocationLog applies the HasEdge predicate on the "location_log" edge.
+func HasLocationLog() predicate.DeviceReading {
+	return predicate.DeviceReading(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, LocationLogTable, LocationLogColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasLocationLogWith applies the HasEdge predicate on the "location_log" edge with a given conditions (other predicates).
+func HasLocationLogWith(preds ...predicate.LocationLog) predicate.DeviceReading {
+	return predicate.DeviceReading(func(s *sql.Selector) {
+		step := newLocationLogStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

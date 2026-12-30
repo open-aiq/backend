@@ -12,6 +12,7 @@ import (
 	"go-aiq-backend/internal/platform/ent"
 	entdevice "go-aiq-backend/internal/platform/ent/device"
 	entreading "go-aiq-backend/internal/platform/ent/devicereading"
+	entlocation "go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/predicate"
 	"go-aiq-backend/internal/platform/owner"
 )
@@ -51,8 +52,8 @@ type Repository interface {
 	// ("hour", "day" or "month") and averages each metric. Only buckets that
 	// contain data are returned, ordered chronologically.
 	BucketedAverages(ctx context.Context, start, end time.Time, bucket string, deviceID *uuid.UUID, scope Scope) ([]BucketPoint, error)
-	// LatestLocation returns the location of the most recent reading that has
-	// a location fix, or nil if none exists.
+	// LatestLocation returns the location log entry with the newest taken_at,
+	// or nil if none exists.
 	LatestLocation(ctx context.Context, deviceID *uuid.UUID, scope Scope) (*Location, error)
 	// LastSeen returns the timestamp of the most recent reading, or nil if no
 	// readings exist at all.
@@ -209,13 +210,17 @@ func (r *entRepository) LastSeen(ctx context.Context, deviceID *uuid.UUID, scope
 }
 
 func (r *entRepository) LatestLocation(ctx context.Context, deviceID *uuid.UUID, scope Scope) (*Location, error) {
-	query := r.scopedQuery(deviceID, scope)
-	if scope.Public {
-		query = query.Where(entreading.HasDeviceWith(entdevice.IsLocationPublic(true)))
+	query := r.client.LocationLog.Query()
+	if deviceID != nil {
+		query = query.Where(entlocation.DeviceID(*deviceID))
 	}
-	reading, err := query.
-		Where(entreading.LatNotNil(), entreading.LonNotNil()).
-		Order(entreading.ByCreatedAt(entsql.OrderDesc())).
+	if scope.Public {
+		query = query.Where(entlocation.HasDeviceWith(entdevice.IsPublic(true), entdevice.IsLocationPublic(true)))
+	} else {
+		query = query.Where(entlocation.HasDeviceWith(entdevice.OwnerID(scope.OwnerID)))
+	}
+	location, err := query.
+		Order(entlocation.ByTakenAt(entsql.OrderDesc())).
 		First(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -225,10 +230,10 @@ func (r *entRepository) LatestLocation(ctx context.Context, deviceID *uuid.UUID,
 	}
 
 	return &Location{
-		Lat:       *reading.Lat,
-		Lon:       *reading.Lon,
-		Provider:  reading.LocationProvider,
-		Timestamp: reading.CreatedAt,
+		Lat:       location.Lat,
+		Lon:       location.Lon,
+		Provider:  string(location.Source),
+		Timestamp: location.TakenAt,
 	}, nil
 }
 
@@ -252,6 +257,18 @@ func newestReadingPerDevice(latest *entsql.Selector) {
 	)))
 }
 
+// currentLocationPerDevice keeps a location only when its device has none
+// taken later. taken_at is unique per device, so there are no ties.
+func currentLocationPerDevice(current *entsql.Selector) {
+	newer := entsql.Table(entlocation.Table).As("newer")
+	current.Where(entsql.Not(entsql.Exists(
+		entsql.Select().From(newer).Where(entsql.And(
+			entsql.ColumnsEQ(newer.C(entlocation.FieldDeviceID), current.C(entlocation.FieldDeviceID)),
+			entsql.ColumnsGT(newer.C(entlocation.FieldTakenAt), current.C(entlocation.FieldTakenAt)),
+		)),
+	)))
+}
+
 func (r *entRepository) LatestPublicMapReadings(ctx context.Context) ([]PublicMapReading, error) {
 	readings, err := r.client.DeviceReading.Query().
 		Where(entreading.HasDeviceWith(entdevice.IsPublic(true), entdevice.IsLocationPublic(true))).
@@ -263,16 +280,29 @@ func (r *entRepository) LatestPublicMapReadings(ctx context.Context) ([]PublicMa
 		return nil, fmt.Errorf("query map devices: %w", err)
 	}
 
+	locations, err := r.client.LocationLog.Query().
+		Where(entlocation.HasDeviceWith(entdevice.IsPublic(true), entdevice.IsLocationPublic(true))).
+		Where(predicate.LocationLog(currentLocationPerDevice)).
+		All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query map locations: %w", err)
+	}
+	current := make(map[uuid.UUID]*ent.LocationLog, len(locations))
+	for _, location := range locations {
+		current[location.DeviceID] = location
+	}
+
 	result := make([]PublicMapReading, 0, len(readings))
 	for _, reading := range readings {
-		if reading.Lat == nil || reading.Lon == nil {
+		location, ok := current[reading.DeviceID]
+		if !ok {
 			continue
 		}
 		d := reading.Edges.Device
 		result = append(result, PublicMapReading{
 			ID: d.ID, Name: d.Name, IsOutdoor: d.IsOutdoor,
 			AQI: reading.Aqi, PM25: reading.Pm25, Temperature: reading.Temperature,
-			Lat: *reading.Lat, Lon: *reading.Lon, MeasuredAt: reading.CreatedAt,
+			Lat: location.Lat, Lon: location.Lon, MeasuredAt: reading.CreatedAt,
 		})
 	}
 	return result, nil
