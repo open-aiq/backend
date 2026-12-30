@@ -10,6 +10,7 @@ import (
 	"go-aiq-backend/internal/account"
 	"go-aiq-backend/internal/airquality"
 	"go-aiq-backend/internal/device"
+	"go-aiq-backend/internal/devicelocation"
 	"go-aiq-backend/internal/devicelog"
 	"go-aiq-backend/internal/devicereading"
 	"go-aiq-backend/internal/firmware"
@@ -26,6 +27,7 @@ type Handlers struct {
 	Device     *device.Handler
 	Firmware   *firmware.Handler
 	Logs       *devicelog.Handler
+	Locations  *devicelocation.Handler
 	Readings   *devicereading.Handler
 	Account    *account.Handler
 }
@@ -55,6 +57,7 @@ func RegisterAPI(r gin.IRouter, h Handlers, g Guards) {
 	h.Device.RegisterRoutes(signedIn)
 	h.Firmware.RegisterRoutes(signedIn)
 	h.Logs.RegisterRoutes(signedIn)
+	h.Locations.RegisterRoutes(signedIn)
 	h.Account.RegisterRoutes(signedIn)
 
 	// Public routes: no sign-in, one shared per-IP budget.
@@ -66,6 +69,7 @@ func RegisterAPI(r gin.IRouter, h Handlers, g Guards) {
 	h.Readings.RegisterRoutes(api, g.Device)
 	h.Firmware.RegisterDeviceRoutes(api, g.Device)
 	h.Logs.RegisterDeviceRoutes(api, g.Device)
+	h.Locations.RegisterDeviceRoutes(api, g.Device)
 
 	// Release publishing: a shared bearer token.
 	h.Firmware.RegisterPublishRoutes(api, g.FirmwarePublishToken)

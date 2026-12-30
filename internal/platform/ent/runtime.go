@@ -7,6 +7,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	"go-aiq-backend/internal/platform/ent/schema"
 	"time"
@@ -145,7 +146,7 @@ func init() {
 	// devicereading.TemperatureProviderValidator is a validator for the "temperature_provider" field. It is called by the builders before save.
 	devicereading.TemperatureProviderValidator = devicereadingDescTemperatureProvider.Validators[0].(func(string) error)
 	// devicereadingDescLat is the schema descriptor for lat field.
-	devicereadingDescLat := devicereadingFields[10].Descriptor()
+	devicereadingDescLat := devicereadingFields[11].Descriptor()
 	// devicereading.LatValidator is a validator for the "lat" field. It is called by the builders before save.
 	devicereading.LatValidator = func() func(float64) error {
 		validators := devicereadingDescLat.Validators
@@ -163,7 +164,7 @@ func init() {
 		}
 	}()
 	// devicereadingDescLon is the schema descriptor for lon field.
-	devicereadingDescLon := devicereadingFields[11].Descriptor()
+	devicereadingDescLon := devicereadingFields[12].Descriptor()
 	// devicereading.LonValidator is a validator for the "lon" field. It is called by the builders before save.
 	devicereading.LonValidator = func() func(float64) error {
 		validators := devicereadingDescLon.Validators
@@ -181,7 +182,7 @@ func init() {
 		}
 	}()
 	// devicereadingDescCreatedAt is the schema descriptor for created_at field.
-	devicereadingDescCreatedAt := devicereadingFields[13].Descriptor()
+	devicereadingDescCreatedAt := devicereadingFields[14].Descriptor()
 	// devicereading.DefaultCreatedAt holds the default value on creation for the created_at field.
 	devicereading.DefaultCreatedAt = devicereadingDescCreatedAt.Default.(func() time.Time)
 	firmwarereleaseFields := schema.FirmwareRelease{}.Fields()
@@ -256,6 +257,52 @@ func init() {
 	firmwarereleaseDescID := firmwarereleaseFields[0].Descriptor()
 	// firmwarerelease.DefaultID holds the default value on creation for the id field.
 	firmwarerelease.DefaultID = firmwarereleaseDescID.Default.(func() uuid.UUID)
+	locationlogFields := schema.LocationLog{}.Fields()
+	_ = locationlogFields
+	// locationlogDescLat is the schema descriptor for lat field.
+	locationlogDescLat := locationlogFields[2].Descriptor()
+	// locationlog.LatValidator is a validator for the "lat" field. It is called by the builders before save.
+	locationlog.LatValidator = func() func(float64) error {
+		validators := locationlogDescLat.Validators
+		fns := [...]func(float64) error{
+			validators[0].(func(float64) error),
+			validators[1].(func(float64) error),
+		}
+		return func(lat float64) error {
+			for _, fn := range fns {
+				if err := fn(lat); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// locationlogDescLon is the schema descriptor for lon field.
+	locationlogDescLon := locationlogFields[3].Descriptor()
+	// locationlog.LonValidator is a validator for the "lon" field. It is called by the builders before save.
+	locationlog.LonValidator = func() func(float64) error {
+		validators := locationlogDescLon.Validators
+		fns := [...]func(float64) error{
+			validators[0].(func(float64) error),
+			validators[1].(func(float64) error),
+		}
+		return func(lon float64) error {
+			for _, fn := range fns {
+				if err := fn(lon); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// locationlogDescAddress is the schema descriptor for address field.
+	locationlogDescAddress := locationlogFields[4].Descriptor()
+	// locationlog.AddressValidator is a validator for the "address" field. It is called by the builders before save.
+	locationlog.AddressValidator = locationlogDescAddress.Validators[0].(func(string) error)
+	// locationlogDescCreatedAt is the schema descriptor for created_at field.
+	locationlogDescCreatedAt := locationlogFields[7].Descriptor()
+	// locationlog.DefaultCreatedAt holds the default value on creation for the created_at field.
+	locationlog.DefaultCreatedAt = locationlogDescCreatedAt.Default.(func() time.Time)
 	otajobFields := schema.OtaJob{}.Fields()
 	_ = otajobFields
 	// otajobDescProgress is the schema descriptor for progress field.

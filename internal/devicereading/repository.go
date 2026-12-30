@@ -2,14 +2,16 @@ package devicereading
 
 import (
 	"context"
+	"fmt"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/ent"
+	entlocation "go-aiq-backend/internal/platform/ent/locationlog"
 )
 
-// NewReading is one reading to store. Lat, Lon and LocationProvider are set
-// together or not at all.
+// NewReading is one reading to store.
 type NewReading struct {
 	DeviceID            uuid.UUID
 	PM10                float64
@@ -21,13 +23,12 @@ type NewReading struct {
 	Humidity            float64
 	HeatIndex           float64
 	TemperatureProvider string
-	Lat                 *float64
-	Lon                 *float64
-	LocationProvider    string
 }
 
 // Repository defines the data access interface for device readings.
 type Repository interface {
+	// Create stores a reading against the device's current location, the log
+	// entry with the newest taken_at, or none if the device has no location.
 	Create(ctx context.Context, reading NewReading) (*ent.DeviceReading, error)
 }
 
@@ -55,11 +56,15 @@ func (r *entRepository) Create(ctx context.Context, reading NewReading) (*ent.De
 		SetHeatIndex(reading.HeatIndex).
 		SetTemperatureProvider(reading.TemperatureProvider)
 
-	if reading.Lat != nil && reading.Lon != nil {
-		create.
-			SetLat(*reading.Lat).
-			SetLon(*reading.Lon).
-			SetLocationProvider(reading.LocationProvider)
+	locationID, err := r.client.LocationLog.Query().
+		Where(entlocation.DeviceID(reading.DeviceID)).
+		Order(entlocation.ByTakenAt(entsql.OrderDesc())).
+		FirstID(ctx)
+	switch {
+	case err == nil:
+		create.SetLocationLogID(locationID)
+	case !ent.IsNotFound(err):
+		return nil, fmt.Errorf("current location: %w", err)
 	}
 
 	return create.Save(ctx)

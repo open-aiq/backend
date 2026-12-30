@@ -20,6 +20,8 @@ type Tx struct {
 	DeviceReading *DeviceReadingClient
 	// FirmwareRelease is the client for interacting with the FirmwareRelease builders.
 	FirmwareRelease *FirmwareReleaseClient
+	// LocationLog is the client for interacting with the LocationLog builders.
+	LocationLog *LocationLogClient
 	// OtaJob is the client for interacting with the OtaJob builders.
 	OtaJob *OtaJobClient
 
@@ -157,6 +159,7 @@ func (tx *Tx) init() {
 	tx.DeviceLog = NewDeviceLogClient(tx.config)
 	tx.DeviceReading = NewDeviceReadingClient(tx.config)
 	tx.FirmwareRelease = NewFirmwareReleaseClient(tx.config)
+	tx.LocationLog = NewLocationLogClient(tx.config)
 	tx.OtaJob = NewOtaJobClient(tx.config)
 }
 

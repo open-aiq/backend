@@ -217,7 +217,7 @@
         },
         "/data": {
             "post": {
-                "description": "Stores one full sensor reading (particulate matter, AQI, temperature, optional location). The device authenticates with its X-Device-ID and X-Device-Key headers. Limited to 30 uploads per device per minute.",
+                "description": "Stores one full sensor reading (particulate matter, AQI, temperature) against the device's current location. The device authenticates with its X-Device-ID and X-Device-Key headers. Limited to 30 uploads per device per minute.",
                 "consumes": [
                     "application/json"
                 ],
@@ -264,6 +264,102 @@
                         "description": "Created",
                         "schema": {
                             "$ref": "#/definitions/devicereading.UploadResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/device/location": {
+            "post": {
+                "description": "Adds a location to the calling device's log. A device sends each location once, after the app sets it. The entry with the newest ts is current; an older one is stored without replacing it, and a repeated ts changes nothing. Limited to 30 per device per hour.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Device Data"
+                ],
+                "summary": "Send a new location (device)",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Public device id (dev_...)",
+                        "name": "X-Device-ID",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Secret device key (sk_...)",
+                        "name": "X-Device-Key",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Running firmware version",
+                        "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
+                        "description": "Location",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/devicelocation.LogRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/devicelocation.LocationResponse"
                         }
                     },
                     "400": {
@@ -942,6 +1038,150 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    }
+                }
+            }
+        },
+        "/devices/{id}/locations": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns the device's 50 latest locations, newest taken first, so the first one is current. Only the owner can see them, and addresses appear nowhere else.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Devices"
+                ],
+                "summary": "List a device's locations",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Device id (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/devicelocation.ListResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Adds a location to the device's log without needing the device itself. The entry with the newest ts is current, and new readings are stored against it. A repeated ts changes nothing.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Devices"
+                ],
+                "summary": "Set a device's location",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Device id (UUID)",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Location",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/devicelocation.LogRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/devicelocation.LocationResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
                         "schema": {
                             "$ref": "#/definitions/problem.Problem"
                         }
@@ -1824,10 +2064,12 @@
                     "example": 67.0011
                 },
                 "provider": {
+                    "description": "Provider is who sent the location: \"monitor\" or \"app\".",
                     "type": "string",
-                    "example": "mobile"
+                    "example": "app"
                 },
                 "timestamp": {
+                    "description": "Timestamp is when the location was taken.",
                     "type": "string"
                 }
             }
@@ -2123,6 +2365,95 @@
                 }
             }
         },
+        "devicelocation.ListResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/devicelocation.Location"
+                    }
+                }
+            }
+        },
+        "devicelocation.Location": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string",
+                    "example": "1 Example Street, Karachi, Pakistan"
+                },
+                "created_at": {
+                    "description": "CreatedAt is when the backend received the entry.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lat": {
+                    "type": "number",
+                    "example": 24.8607
+                },
+                "lon": {
+                    "type": "number",
+                    "example": 67.0011
+                },
+                "source": {
+                    "description": "Source is who sent the entry.",
+                    "type": "string",
+                    "enum": [
+                        "monitor",
+                        "app"
+                    ],
+                    "example": "app"
+                },
+                "taken_at": {
+                    "description": "TakenAt is when the app took the location. The newest one is current.",
+                    "type": "string"
+                }
+            }
+        },
+        "devicelocation.LocationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/devicelocation.Location"
+                }
+            }
+        },
+        "devicelocation.LogRequest": {
+            "type": "object",
+            "required": [
+                "lat",
+                "lon",
+                "ts"
+            ],
+            "properties": {
+                "address": {
+                    "description": "Address is left out when only the coordinates are known.",
+                    "type": "string",
+                    "maxLength": 200,
+                    "example": "1 Example Street, Karachi, Pakistan"
+                },
+                "lat": {
+                    "type": "number",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "example": 24.8607
+                },
+                "lon": {
+                    "type": "number",
+                    "maximum": 180,
+                    "minimum": -180,
+                    "example": 67.0011
+                },
+                "ts": {
+                    "description": "Ts is when the app took the location, in Unix seconds.",
+                    "type": "integer",
+                    "example": 1793700000
+                }
+            }
+        },
         "devicelog.Entry": {
             "type": "object",
             "required": [
@@ -2250,33 +2581,6 @@
                 }
             }
         },
-        "devicereading.Location": {
-            "type": "object",
-            "required": [
-                "lat",
-                "lon",
-                "provider"
-            ],
-            "properties": {
-                "lat": {
-                    "type": "number",
-                    "maximum": 90,
-                    "minimum": -90,
-                    "example": 24.8607
-                },
-                "lon": {
-                    "type": "number",
-                    "maximum": 180,
-                    "minimum": -180,
-                    "example": 67.0011
-                },
-                "provider": {
-                    "type": "string",
-                    "maxLength": 50,
-                    "example": "mobile"
-                }
-            }
-        },
         "devicereading.PMSData": {
             "type": "object",
             "required": [
@@ -2350,14 +2654,6 @@
                     "type": "integer",
                     "minimum": 0,
                     "example": 57
-                },
-                "location": {
-                    "description": "Location is optional: the device may have no paired mobile at upload time.",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/devicereading.Location"
-                        }
-                    ]
                 },
                 "pms_data": {
                     "$ref": "#/definitions/devicereading.PMSData"

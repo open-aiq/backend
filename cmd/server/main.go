@@ -19,6 +19,7 @@ import (
 	"go-aiq-backend/internal/account"
 	"go-aiq-backend/internal/airquality"
 	"go-aiq-backend/internal/device"
+	"go-aiq-backend/internal/devicelocation"
 	"go-aiq-backend/internal/devicelog"
 	"go-aiq-backend/internal/devicereading"
 	"go-aiq-backend/internal/firmware"
@@ -100,6 +101,9 @@ func main() {
 	// Wire up the device reading domain (data ingestion).
 	readingHandler := devicereading.NewHandler(devicereading.NewService(devicereading.NewEntRepository(client)))
 
+	// Wire up the location log: where each device is and has been.
+	locationHandler := devicelocation.NewHandler(devicelocation.NewService(devicelocation.NewEntRepository(client)))
+
 	// Wire up account deletion: it removes the user's devices (their readings,
 	// logs and OTA jobs cascade), then the Clerk user.
 	accountHandler := account.NewHandler(account.NewService(account.NewEntRepository(client), account.ClerkUsers{}))
@@ -158,6 +162,7 @@ func main() {
 		Device:     deviceHandler,
 		Firmware:   firmwareHandler,
 		Logs:       logHandler,
+		Locations:  locationHandler,
 		Readings:   readingHandler,
 		Account:    accountHandler,
 	}, server.Guards{

@@ -630,6 +630,29 @@ func HasLogsWith(preds ...predicate.DeviceLog) predicate.Device {
 	})
 }
 
+// HasLocationLogs applies the HasEdge predicate on the "location_logs" edge.
+func HasLocationLogs() predicate.Device {
+	return predicate.Device(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, LocationLogsTable, LocationLogsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasLocationLogsWith applies the HasEdge predicate on the "location_logs" edge with a given conditions (other predicates).
+func HasLocationLogsWith(preds ...predicate.LocationLog) predicate.Device {
+	return predicate.Device(func(s *sql.Selector) {
+		step := newLocationLogsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Device) predicate.Device {
 	return predicate.Device(sql.AndPredicates(predicates...))

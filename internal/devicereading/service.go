@@ -31,9 +31,6 @@ func (s *Service) Ingest(ctx context.Context, deviceID uuid.UUID, req *UploadReq
 		HeatIndex:           *req.TemperatureData.HeatIndex,
 		TemperatureProvider: req.TemperatureData.Provider,
 	}
-	if req.Location != nil {
-		reading.Lat, reading.Lon, reading.LocationProvider = req.Location.Lat, req.Location.Lon, req.Location.Provider
-	}
 	created, err := s.repo.Create(ctx, reading)
 	if err != nil {
 		return nil, fmt.Errorf("create reading: %w", err)

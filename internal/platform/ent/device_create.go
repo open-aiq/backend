@@ -9,6 +9,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	"time"
 
@@ -197,6 +198,21 @@ func (_c *DeviceCreate) AddLogs(v ...*DeviceLog) *DeviceCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddLogIDs(ids...)
+}
+
+// AddLocationLogIDs adds the "location_logs" edge to the LocationLog entity by IDs.
+func (_c *DeviceCreate) AddLocationLogIDs(ids ...int64) *DeviceCreate {
+	_c.mutation.AddLocationLogIDs(ids...)
+	return _c
+}
+
+// AddLocationLogs adds the "location_logs" edges to the LocationLog entity.
+func (_c *DeviceCreate) AddLocationLogs(v ...*LocationLog) *DeviceCreate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddLocationLogIDs(ids...)
 }
 
 // Mutation returns the DeviceMutation object of the builder.
@@ -422,6 +438,22 @@ func (_c *DeviceCreate) createSpec() (*Device, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(devicelog.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.LocationLogsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   device.LocationLogsTable,
+			Columns: []string{device.LocationLogsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(locationlog.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

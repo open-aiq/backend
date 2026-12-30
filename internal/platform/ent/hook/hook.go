@@ -56,6 +56,18 @@ func (f FirmwareReleaseFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FirmwareReleaseMutation", m)
 }
 
+// The LocationLogFunc type is an adapter to allow the use of ordinary
+// function as LocationLog mutator.
+type LocationLogFunc func(context.Context, *ent.LocationLogMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LocationLogFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LocationLogMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LocationLogMutation", m)
+}
+
 // The OtaJobFunc type is an adapter to allow the use of ordinary
 // function as OtaJob mutator.
 type OtaJobFunc func(context.Context, *ent.OtaJobMutation) (ent.Value, error)

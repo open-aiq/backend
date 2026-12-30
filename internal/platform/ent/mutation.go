@@ -10,6 +10,7 @@ import (
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	"go-aiq-backend/internal/platform/ent/predicate"
 	"sync"
@@ -33,38 +34,42 @@ const (
 	TypeDeviceLog       = "DeviceLog"
 	TypeDeviceReading   = "DeviceReading"
 	TypeFirmwareRelease = "FirmwareRelease"
+	TypeLocationLog     = "LocationLog"
 	TypeOtaJob          = "OtaJob"
 )
 
 // DeviceMutation represents an operation that mutates the Device nodes in the graph.
 type DeviceMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *uuid.UUID
-	device_id          *string
-	name               *string
-	owner_id           *string
-	is_outdoor         *bool
-	is_public          *bool
-	is_location_public *bool
-	firmware_version   *string
-	device_key         *string
-	created_at         *time.Time
-	updated_at         *time.Time
-	clearedFields      map[string]struct{}
-	readings           map[int]struct{}
-	removedreadings    map[int]struct{}
-	clearedreadings    bool
-	ota_jobs           map[uuid.UUID]struct{}
-	removedota_jobs    map[uuid.UUID]struct{}
-	clearedota_jobs    bool
-	logs               map[int64]struct{}
-	removedlogs        map[int64]struct{}
-	clearedlogs        bool
-	done               bool
-	oldValue           func(context.Context) (*Device, error)
-	predicates         []predicate.Device
+	op                   Op
+	typ                  string
+	id                   *uuid.UUID
+	device_id            *string
+	name                 *string
+	owner_id             *string
+	is_outdoor           *bool
+	is_public            *bool
+	is_location_public   *bool
+	firmware_version     *string
+	device_key           *string
+	created_at           *time.Time
+	updated_at           *time.Time
+	clearedFields        map[string]struct{}
+	readings             map[int]struct{}
+	removedreadings      map[int]struct{}
+	clearedreadings      bool
+	ota_jobs             map[uuid.UUID]struct{}
+	removedota_jobs      map[uuid.UUID]struct{}
+	clearedota_jobs      bool
+	logs                 map[int64]struct{}
+	removedlogs          map[int64]struct{}
+	clearedlogs          bool
+	location_logs        map[int64]struct{}
+	removedlocation_logs map[int64]struct{}
+	clearedlocation_logs bool
+	done                 bool
+	oldValue             func(context.Context) (*Device, error)
+	predicates           []predicate.Device
 }
 
 var _ ent.Mutation = (*DeviceMutation)(nil)
@@ -719,6 +724,60 @@ func (m *DeviceMutation) ResetLogs() {
 	m.removedlogs = nil
 }
 
+// AddLocationLogIDs adds the "location_logs" edge to the LocationLog entity by ids.
+func (m *DeviceMutation) AddLocationLogIDs(ids ...int64) {
+	if m.location_logs == nil {
+		m.location_logs = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.location_logs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearLocationLogs clears the "location_logs" edge to the LocationLog entity.
+func (m *DeviceMutation) ClearLocationLogs() {
+	m.clearedlocation_logs = true
+}
+
+// LocationLogsCleared reports if the "location_logs" edge to the LocationLog entity was cleared.
+func (m *DeviceMutation) LocationLogsCleared() bool {
+	return m.clearedlocation_logs
+}
+
+// RemoveLocationLogIDs removes the "location_logs" edge to the LocationLog entity by IDs.
+func (m *DeviceMutation) RemoveLocationLogIDs(ids ...int64) {
+	if m.removedlocation_logs == nil {
+		m.removedlocation_logs = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.location_logs, ids[i])
+		m.removedlocation_logs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedLocationLogs returns the removed IDs of the "location_logs" edge to the LocationLog entity.
+func (m *DeviceMutation) RemovedLocationLogsIDs() (ids []int64) {
+	for id := range m.removedlocation_logs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// LocationLogsIDs returns the "location_logs" edge IDs in the mutation.
+func (m *DeviceMutation) LocationLogsIDs() (ids []int64) {
+	for id := range m.location_logs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetLocationLogs resets all changes to the "location_logs" edge.
+func (m *DeviceMutation) ResetLocationLogs() {
+	m.location_logs = nil
+	m.clearedlocation_logs = false
+	m.removedlocation_logs = nil
+}
+
 // Where appends a list predicates to the DeviceMutation builder.
 func (m *DeviceMutation) Where(ps ...predicate.Device) {
 	m.predicates = append(m.predicates, ps...)
@@ -1020,7 +1079,7 @@ func (m *DeviceMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DeviceMutation) AddedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.readings != nil {
 		edges = append(edges, device.EdgeReadings)
 	}
@@ -1029,6 +1088,9 @@ func (m *DeviceMutation) AddedEdges() []string {
 	}
 	if m.logs != nil {
 		edges = append(edges, device.EdgeLogs)
+	}
+	if m.location_logs != nil {
+		edges = append(edges, device.EdgeLocationLogs)
 	}
 	return edges
 }
@@ -1055,13 +1117,19 @@ func (m *DeviceMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case device.EdgeLocationLogs:
+		ids := make([]ent.Value, 0, len(m.location_logs))
+		for id := range m.location_logs {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DeviceMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.removedreadings != nil {
 		edges = append(edges, device.EdgeReadings)
 	}
@@ -1070,6 +1138,9 @@ func (m *DeviceMutation) RemovedEdges() []string {
 	}
 	if m.removedlogs != nil {
 		edges = append(edges, device.EdgeLogs)
+	}
+	if m.removedlocation_logs != nil {
+		edges = append(edges, device.EdgeLocationLogs)
 	}
 	return edges
 }
@@ -1096,13 +1167,19 @@ func (m *DeviceMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case device.EdgeLocationLogs:
+		ids := make([]ent.Value, 0, len(m.removedlocation_logs))
+		for id := range m.removedlocation_logs {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DeviceMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 3)
+	edges := make([]string, 0, 4)
 	if m.clearedreadings {
 		edges = append(edges, device.EdgeReadings)
 	}
@@ -1111,6 +1188,9 @@ func (m *DeviceMutation) ClearedEdges() []string {
 	}
 	if m.clearedlogs {
 		edges = append(edges, device.EdgeLogs)
+	}
+	if m.clearedlocation_logs {
+		edges = append(edges, device.EdgeLocationLogs)
 	}
 	return edges
 }
@@ -1125,6 +1205,8 @@ func (m *DeviceMutation) EdgeCleared(name string) bool {
 		return m.clearedota_jobs
 	case device.EdgeLogs:
 		return m.clearedlogs
+	case device.EdgeLocationLogs:
+		return m.clearedlocation_logs
 	}
 	return false
 }
@@ -1149,6 +1231,9 @@ func (m *DeviceMutation) ResetEdge(name string) error {
 		return nil
 	case device.EdgeLogs:
 		m.ResetLogs()
+		return nil
+	case device.EdgeLocationLogs:
+		m.ResetLocationLogs()
 		return nil
 	}
 	return fmt.Errorf("unknown Device edge %s", name)
@@ -2040,6 +2125,8 @@ type DeviceReadingMutation struct {
 	clearedFields        map[string]struct{}
 	device               *uuid.UUID
 	cleareddevice        bool
+	location_log         *int64
+	clearedlocation_log  bool
 	done                 bool
 	oldValue             func(context.Context) (*DeviceReading, error)
 	predicates           []predicate.DeviceReading
@@ -2643,6 +2730,55 @@ func (m *DeviceReadingMutation) ResetTemperatureProvider() {
 	m.temperature_provider = nil
 }
 
+// SetLocationLogID sets the "location_log_id" field.
+func (m *DeviceReadingMutation) SetLocationLogID(i int64) {
+	m.location_log = &i
+}
+
+// LocationLogID returns the value of the "location_log_id" field in the mutation.
+func (m *DeviceReadingMutation) LocationLogID() (r int64, exists bool) {
+	v := m.location_log
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLocationLogID returns the old "location_log_id" field's value of the DeviceReading entity.
+// If the DeviceReading object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceReadingMutation) OldLocationLogID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLocationLogID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLocationLogID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLocationLogID: %w", err)
+	}
+	return oldValue.LocationLogID, nil
+}
+
+// ClearLocationLogID clears the value of the "location_log_id" field.
+func (m *DeviceReadingMutation) ClearLocationLogID() {
+	m.location_log = nil
+	m.clearedFields[devicereading.FieldLocationLogID] = struct{}{}
+}
+
+// LocationLogIDCleared returns if the "location_log_id" field was cleared in this mutation.
+func (m *DeviceReadingMutation) LocationLogIDCleared() bool {
+	_, ok := m.clearedFields[devicereading.FieldLocationLogID]
+	return ok
+}
+
+// ResetLocationLogID resets all changes to the "location_log_id" field.
+func (m *DeviceReadingMutation) ResetLocationLogID() {
+	m.location_log = nil
+	delete(m.clearedFields, devicereading.FieldLocationLogID)
+}
+
 // SetLat sets the "lat" field.
 func (m *DeviceReadingMutation) SetLat(f float64) {
 	m.lat = &f
@@ -2895,6 +3031,33 @@ func (m *DeviceReadingMutation) ResetDevice() {
 	m.cleareddevice = false
 }
 
+// ClearLocationLog clears the "location_log" edge to the LocationLog entity.
+func (m *DeviceReadingMutation) ClearLocationLog() {
+	m.clearedlocation_log = true
+	m.clearedFields[devicereading.FieldLocationLogID] = struct{}{}
+}
+
+// LocationLogCleared reports if the "location_log" edge to the LocationLog entity was cleared.
+func (m *DeviceReadingMutation) LocationLogCleared() bool {
+	return m.LocationLogIDCleared() || m.clearedlocation_log
+}
+
+// LocationLogIDs returns the "location_log" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// LocationLogID instead. It exists only for internal usage by the builders.
+func (m *DeviceReadingMutation) LocationLogIDs() (ids []int64) {
+	if id := m.location_log; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetLocationLog resets all changes to the "location_log" edge.
+func (m *DeviceReadingMutation) ResetLocationLog() {
+	m.location_log = nil
+	m.clearedlocation_log = false
+}
+
 // Where appends a list predicates to the DeviceReadingMutation builder.
 func (m *DeviceReadingMutation) Where(ps ...predicate.DeviceReading) {
 	m.predicates = append(m.predicates, ps...)
@@ -2929,7 +3092,7 @@ func (m *DeviceReadingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DeviceReadingMutation) Fields() []string {
-	fields := make([]string, 0, 14)
+	fields := make([]string, 0, 15)
 	if m.device != nil {
 		fields = append(fields, devicereading.FieldDeviceID)
 	}
@@ -2959,6 +3122,9 @@ func (m *DeviceReadingMutation) Fields() []string {
 	}
 	if m.temperature_provider != nil {
 		fields = append(fields, devicereading.FieldTemperatureProvider)
+	}
+	if m.location_log != nil {
+		fields = append(fields, devicereading.FieldLocationLogID)
 	}
 	if m.lat != nil {
 		fields = append(fields, devicereading.FieldLat)
@@ -3000,6 +3166,8 @@ func (m *DeviceReadingMutation) Field(name string) (ent.Value, bool) {
 		return m.HeatIndex()
 	case devicereading.FieldTemperatureProvider:
 		return m.TemperatureProvider()
+	case devicereading.FieldLocationLogID:
+		return m.LocationLogID()
 	case devicereading.FieldLat:
 		return m.Lat()
 	case devicereading.FieldLon:
@@ -3037,6 +3205,8 @@ func (m *DeviceReadingMutation) OldField(ctx context.Context, name string) (ent.
 		return m.OldHeatIndex(ctx)
 	case devicereading.FieldTemperatureProvider:
 		return m.OldTemperatureProvider(ctx)
+	case devicereading.FieldLocationLogID:
+		return m.OldLocationLogID(ctx)
 	case devicereading.FieldLat:
 		return m.OldLat(ctx)
 	case devicereading.FieldLon:
@@ -3123,6 +3293,13 @@ func (m *DeviceReadingMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetTemperatureProvider(v)
+		return nil
+	case devicereading.FieldLocationLogID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLocationLogID(v)
 		return nil
 	case devicereading.FieldLat:
 		v, ok := value.(float64)
@@ -3293,6 +3470,9 @@ func (m *DeviceReadingMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *DeviceReadingMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(devicereading.FieldLocationLogID) {
+		fields = append(fields, devicereading.FieldLocationLogID)
+	}
 	if m.FieldCleared(devicereading.FieldLat) {
 		fields = append(fields, devicereading.FieldLat)
 	}
@@ -3316,6 +3496,9 @@ func (m *DeviceReadingMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *DeviceReadingMutation) ClearField(name string) error {
 	switch name {
+	case devicereading.FieldLocationLogID:
+		m.ClearLocationLogID()
+		return nil
 	case devicereading.FieldLat:
 		m.ClearLat()
 		return nil
@@ -3363,6 +3546,9 @@ func (m *DeviceReadingMutation) ResetField(name string) error {
 	case devicereading.FieldTemperatureProvider:
 		m.ResetTemperatureProvider()
 		return nil
+	case devicereading.FieldLocationLogID:
+		m.ResetLocationLogID()
+		return nil
 	case devicereading.FieldLat:
 		m.ResetLat()
 		return nil
@@ -3381,9 +3567,12 @@ func (m *DeviceReadingMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DeviceReadingMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.device != nil {
 		edges = append(edges, devicereading.EdgeDevice)
+	}
+	if m.location_log != nil {
+		edges = append(edges, devicereading.EdgeLocationLog)
 	}
 	return edges
 }
@@ -3396,13 +3585,17 @@ func (m *DeviceReadingMutation) AddedIDs(name string) []ent.Value {
 		if id := m.device; id != nil {
 			return []ent.Value{*id}
 		}
+	case devicereading.EdgeLocationLog:
+		if id := m.location_log; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DeviceReadingMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -3414,9 +3607,12 @@ func (m *DeviceReadingMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DeviceReadingMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.cleareddevice {
 		edges = append(edges, devicereading.EdgeDevice)
+	}
+	if m.clearedlocation_log {
+		edges = append(edges, devicereading.EdgeLocationLog)
 	}
 	return edges
 }
@@ -3427,6 +3623,8 @@ func (m *DeviceReadingMutation) EdgeCleared(name string) bool {
 	switch name {
 	case devicereading.EdgeDevice:
 		return m.cleareddevice
+	case devicereading.EdgeLocationLog:
+		return m.clearedlocation_log
 	}
 	return false
 }
@@ -3438,6 +3636,9 @@ func (m *DeviceReadingMutation) ClearEdge(name string) error {
 	case devicereading.EdgeDevice:
 		m.ClearDevice()
 		return nil
+	case devicereading.EdgeLocationLog:
+		m.ClearLocationLog()
+		return nil
 	}
 	return fmt.Errorf("unknown DeviceReading unique edge %s", name)
 }
@@ -3448,6 +3649,9 @@ func (m *DeviceReadingMutation) ResetEdge(name string) error {
 	switch name {
 	case devicereading.EdgeDevice:
 		m.ResetDevice()
+		return nil
+	case devicereading.EdgeLocationLog:
+		m.ResetLocationLog()
 		return nil
 	}
 	return fmt.Errorf("unknown DeviceReading edge %s", name)
@@ -4182,6 +4386,892 @@ func (m *FirmwareReleaseMutation) ResetEdge(name string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown FirmwareRelease edge %s", name)
+}
+
+// LocationLogMutation represents an operation that mutates the LocationLog nodes in the graph.
+type LocationLogMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *int64
+	lat             *float64
+	addlat          *float64
+	lon             *float64
+	addlon          *float64
+	address         *string
+	source          *locationlog.Source
+	taken_at        *time.Time
+	created_at      *time.Time
+	clearedFields   map[string]struct{}
+	device          *uuid.UUID
+	cleareddevice   bool
+	readings        map[int]struct{}
+	removedreadings map[int]struct{}
+	clearedreadings bool
+	done            bool
+	oldValue        func(context.Context) (*LocationLog, error)
+	predicates      []predicate.LocationLog
+}
+
+var _ ent.Mutation = (*LocationLogMutation)(nil)
+
+// locationlogOption allows management of the mutation configuration using functional options.
+type locationlogOption func(*LocationLogMutation)
+
+// newLocationLogMutation creates new mutation for the LocationLog entity.
+func newLocationLogMutation(c config, op Op, opts ...locationlogOption) *LocationLogMutation {
+	m := &LocationLogMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeLocationLog,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withLocationLogID sets the ID field of the mutation.
+func withLocationLogID(id int64) locationlogOption {
+	return func(m *LocationLogMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *LocationLog
+		)
+		m.oldValue = func(ctx context.Context) (*LocationLog, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().LocationLog.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withLocationLog sets the old LocationLog of the mutation.
+func withLocationLog(node *LocationLog) locationlogOption {
+	return func(m *LocationLogMutation) {
+		m.oldValue = func(context.Context) (*LocationLog, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m LocationLogMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m LocationLogMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of LocationLog entities.
+func (m *LocationLogMutation) SetID(id int64) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *LocationLogMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *LocationLogMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().LocationLog.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetDeviceID sets the "device_id" field.
+func (m *LocationLogMutation) SetDeviceID(u uuid.UUID) {
+	m.device = &u
+}
+
+// DeviceID returns the value of the "device_id" field in the mutation.
+func (m *LocationLogMutation) DeviceID() (r uuid.UUID, exists bool) {
+	v := m.device
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeviceID returns the old "device_id" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldDeviceID(ctx context.Context) (v uuid.UUID, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeviceID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeviceID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeviceID: %w", err)
+	}
+	return oldValue.DeviceID, nil
+}
+
+// ResetDeviceID resets all changes to the "device_id" field.
+func (m *LocationLogMutation) ResetDeviceID() {
+	m.device = nil
+}
+
+// SetLat sets the "lat" field.
+func (m *LocationLogMutation) SetLat(f float64) {
+	m.lat = &f
+	m.addlat = nil
+}
+
+// Lat returns the value of the "lat" field in the mutation.
+func (m *LocationLogMutation) Lat() (r float64, exists bool) {
+	v := m.lat
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLat returns the old "lat" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldLat(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLat is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLat requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLat: %w", err)
+	}
+	return oldValue.Lat, nil
+}
+
+// AddLat adds f to the "lat" field.
+func (m *LocationLogMutation) AddLat(f float64) {
+	if m.addlat != nil {
+		*m.addlat += f
+	} else {
+		m.addlat = &f
+	}
+}
+
+// AddedLat returns the value that was added to the "lat" field in this mutation.
+func (m *LocationLogMutation) AddedLat() (r float64, exists bool) {
+	v := m.addlat
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLat resets all changes to the "lat" field.
+func (m *LocationLogMutation) ResetLat() {
+	m.lat = nil
+	m.addlat = nil
+}
+
+// SetLon sets the "lon" field.
+func (m *LocationLogMutation) SetLon(f float64) {
+	m.lon = &f
+	m.addlon = nil
+}
+
+// Lon returns the value of the "lon" field in the mutation.
+func (m *LocationLogMutation) Lon() (r float64, exists bool) {
+	v := m.lon
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLon returns the old "lon" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldLon(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLon is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLon requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLon: %w", err)
+	}
+	return oldValue.Lon, nil
+}
+
+// AddLon adds f to the "lon" field.
+func (m *LocationLogMutation) AddLon(f float64) {
+	if m.addlon != nil {
+		*m.addlon += f
+	} else {
+		m.addlon = &f
+	}
+}
+
+// AddedLon returns the value that was added to the "lon" field in this mutation.
+func (m *LocationLogMutation) AddedLon() (r float64, exists bool) {
+	v := m.addlon
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLon resets all changes to the "lon" field.
+func (m *LocationLogMutation) ResetLon() {
+	m.lon = nil
+	m.addlon = nil
+}
+
+// SetAddress sets the "address" field.
+func (m *LocationLogMutation) SetAddress(s string) {
+	m.address = &s
+}
+
+// Address returns the value of the "address" field in the mutation.
+func (m *LocationLogMutation) Address() (r string, exists bool) {
+	v := m.address
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAddress returns the old "address" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldAddress(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAddress is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAddress requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAddress: %w", err)
+	}
+	return oldValue.Address, nil
+}
+
+// ClearAddress clears the value of the "address" field.
+func (m *LocationLogMutation) ClearAddress() {
+	m.address = nil
+	m.clearedFields[locationlog.FieldAddress] = struct{}{}
+}
+
+// AddressCleared returns if the "address" field was cleared in this mutation.
+func (m *LocationLogMutation) AddressCleared() bool {
+	_, ok := m.clearedFields[locationlog.FieldAddress]
+	return ok
+}
+
+// ResetAddress resets all changes to the "address" field.
+func (m *LocationLogMutation) ResetAddress() {
+	m.address = nil
+	delete(m.clearedFields, locationlog.FieldAddress)
+}
+
+// SetSource sets the "source" field.
+func (m *LocationLogMutation) SetSource(l locationlog.Source) {
+	m.source = &l
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *LocationLogMutation) Source() (r locationlog.Source, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldSource(ctx context.Context) (v locationlog.Source, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *LocationLogMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetTakenAt sets the "taken_at" field.
+func (m *LocationLogMutation) SetTakenAt(t time.Time) {
+	m.taken_at = &t
+}
+
+// TakenAt returns the value of the "taken_at" field in the mutation.
+func (m *LocationLogMutation) TakenAt() (r time.Time, exists bool) {
+	v := m.taken_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTakenAt returns the old "taken_at" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldTakenAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTakenAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTakenAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTakenAt: %w", err)
+	}
+	return oldValue.TakenAt, nil
+}
+
+// ResetTakenAt resets all changes to the "taken_at" field.
+func (m *LocationLogMutation) ResetTakenAt() {
+	m.taken_at = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *LocationLogMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *LocationLogMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the LocationLog entity.
+// If the LocationLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *LocationLogMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *LocationLogMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// ClearDevice clears the "device" edge to the Device entity.
+func (m *LocationLogMutation) ClearDevice() {
+	m.cleareddevice = true
+	m.clearedFields[locationlog.FieldDeviceID] = struct{}{}
+}
+
+// DeviceCleared reports if the "device" edge to the Device entity was cleared.
+func (m *LocationLogMutation) DeviceCleared() bool {
+	return m.cleareddevice
+}
+
+// DeviceIDs returns the "device" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DeviceID instead. It exists only for internal usage by the builders.
+func (m *LocationLogMutation) DeviceIDs() (ids []uuid.UUID) {
+	if id := m.device; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDevice resets all changes to the "device" edge.
+func (m *LocationLogMutation) ResetDevice() {
+	m.device = nil
+	m.cleareddevice = false
+}
+
+// AddReadingIDs adds the "readings" edge to the DeviceReading entity by ids.
+func (m *LocationLogMutation) AddReadingIDs(ids ...int) {
+	if m.readings == nil {
+		m.readings = make(map[int]struct{})
+	}
+	for i := range ids {
+		m.readings[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReadings clears the "readings" edge to the DeviceReading entity.
+func (m *LocationLogMutation) ClearReadings() {
+	m.clearedreadings = true
+}
+
+// ReadingsCleared reports if the "readings" edge to the DeviceReading entity was cleared.
+func (m *LocationLogMutation) ReadingsCleared() bool {
+	return m.clearedreadings
+}
+
+// RemoveReadingIDs removes the "readings" edge to the DeviceReading entity by IDs.
+func (m *LocationLogMutation) RemoveReadingIDs(ids ...int) {
+	if m.removedreadings == nil {
+		m.removedreadings = make(map[int]struct{})
+	}
+	for i := range ids {
+		delete(m.readings, ids[i])
+		m.removedreadings[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReadings returns the removed IDs of the "readings" edge to the DeviceReading entity.
+func (m *LocationLogMutation) RemovedReadingsIDs() (ids []int) {
+	for id := range m.removedreadings {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReadingsIDs returns the "readings" edge IDs in the mutation.
+func (m *LocationLogMutation) ReadingsIDs() (ids []int) {
+	for id := range m.readings {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReadings resets all changes to the "readings" edge.
+func (m *LocationLogMutation) ResetReadings() {
+	m.readings = nil
+	m.clearedreadings = false
+	m.removedreadings = nil
+}
+
+// Where appends a list predicates to the LocationLogMutation builder.
+func (m *LocationLogMutation) Where(ps ...predicate.LocationLog) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the LocationLogMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *LocationLogMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.LocationLog, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *LocationLogMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *LocationLogMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (LocationLog).
+func (m *LocationLogMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *LocationLogMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.device != nil {
+		fields = append(fields, locationlog.FieldDeviceID)
+	}
+	if m.lat != nil {
+		fields = append(fields, locationlog.FieldLat)
+	}
+	if m.lon != nil {
+		fields = append(fields, locationlog.FieldLon)
+	}
+	if m.address != nil {
+		fields = append(fields, locationlog.FieldAddress)
+	}
+	if m.source != nil {
+		fields = append(fields, locationlog.FieldSource)
+	}
+	if m.taken_at != nil {
+		fields = append(fields, locationlog.FieldTakenAt)
+	}
+	if m.created_at != nil {
+		fields = append(fields, locationlog.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *LocationLogMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case locationlog.FieldDeviceID:
+		return m.DeviceID()
+	case locationlog.FieldLat:
+		return m.Lat()
+	case locationlog.FieldLon:
+		return m.Lon()
+	case locationlog.FieldAddress:
+		return m.Address()
+	case locationlog.FieldSource:
+		return m.Source()
+	case locationlog.FieldTakenAt:
+		return m.TakenAt()
+	case locationlog.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *LocationLogMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case locationlog.FieldDeviceID:
+		return m.OldDeviceID(ctx)
+	case locationlog.FieldLat:
+		return m.OldLat(ctx)
+	case locationlog.FieldLon:
+		return m.OldLon(ctx)
+	case locationlog.FieldAddress:
+		return m.OldAddress(ctx)
+	case locationlog.FieldSource:
+		return m.OldSource(ctx)
+	case locationlog.FieldTakenAt:
+		return m.OldTakenAt(ctx)
+	case locationlog.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown LocationLog field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LocationLogMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case locationlog.FieldDeviceID:
+		v, ok := value.(uuid.UUID)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeviceID(v)
+		return nil
+	case locationlog.FieldLat:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLat(v)
+		return nil
+	case locationlog.FieldLon:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLon(v)
+		return nil
+	case locationlog.FieldAddress:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAddress(v)
+		return nil
+	case locationlog.FieldSource:
+		v, ok := value.(locationlog.Source)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case locationlog.FieldTakenAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTakenAt(v)
+		return nil
+	case locationlog.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LocationLog field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *LocationLogMutation) AddedFields() []string {
+	var fields []string
+	if m.addlat != nil {
+		fields = append(fields, locationlog.FieldLat)
+	}
+	if m.addlon != nil {
+		fields = append(fields, locationlog.FieldLon)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *LocationLogMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case locationlog.FieldLat:
+		return m.AddedLat()
+	case locationlog.FieldLon:
+		return m.AddedLon()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *LocationLogMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case locationlog.FieldLat:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLat(v)
+		return nil
+	case locationlog.FieldLon:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLon(v)
+		return nil
+	}
+	return fmt.Errorf("unknown LocationLog numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *LocationLogMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(locationlog.FieldAddress) {
+		fields = append(fields, locationlog.FieldAddress)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *LocationLogMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *LocationLogMutation) ClearField(name string) error {
+	switch name {
+	case locationlog.FieldAddress:
+		m.ClearAddress()
+		return nil
+	}
+	return fmt.Errorf("unknown LocationLog nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *LocationLogMutation) ResetField(name string) error {
+	switch name {
+	case locationlog.FieldDeviceID:
+		m.ResetDeviceID()
+		return nil
+	case locationlog.FieldLat:
+		m.ResetLat()
+		return nil
+	case locationlog.FieldLon:
+		m.ResetLon()
+		return nil
+	case locationlog.FieldAddress:
+		m.ResetAddress()
+		return nil
+	case locationlog.FieldSource:
+		m.ResetSource()
+		return nil
+	case locationlog.FieldTakenAt:
+		m.ResetTakenAt()
+		return nil
+	case locationlog.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown LocationLog field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *LocationLogMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.device != nil {
+		edges = append(edges, locationlog.EdgeDevice)
+	}
+	if m.readings != nil {
+		edges = append(edges, locationlog.EdgeReadings)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *LocationLogMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case locationlog.EdgeDevice:
+		if id := m.device; id != nil {
+			return []ent.Value{*id}
+		}
+	case locationlog.EdgeReadings:
+		ids := make([]ent.Value, 0, len(m.readings))
+		for id := range m.readings {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *LocationLogMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removedreadings != nil {
+		edges = append(edges, locationlog.EdgeReadings)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *LocationLogMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case locationlog.EdgeReadings:
+		ids := make([]ent.Value, 0, len(m.removedreadings))
+		for id := range m.removedreadings {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *LocationLogMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleareddevice {
+		edges = append(edges, locationlog.EdgeDevice)
+	}
+	if m.clearedreadings {
+		edges = append(edges, locationlog.EdgeReadings)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *LocationLogMutation) EdgeCleared(name string) bool {
+	switch name {
+	case locationlog.EdgeDevice:
+		return m.cleareddevice
+	case locationlog.EdgeReadings:
+		return m.clearedreadings
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *LocationLogMutation) ClearEdge(name string) error {
+	switch name {
+	case locationlog.EdgeDevice:
+		m.ClearDevice()
+		return nil
+	}
+	return fmt.Errorf("unknown LocationLog unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *LocationLogMutation) ResetEdge(name string) error {
+	switch name {
+	case locationlog.EdgeDevice:
+		m.ResetDevice()
+		return nil
+	case locationlog.EdgeReadings:
+		m.ResetReadings()
+		return nil
+	}
+	return fmt.Errorf("unknown LocationLog edge %s", name)
 }
 
 // OtaJobMutation represents an operation that mutates the OtaJob nodes in the graph.
