@@ -1,6 +1,9 @@
 package devicereading
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Numeric fields in the request DTOs are pointers so a legitimate zero value
 // (e.g. pm2_5 = 0 in clean air) still passes `required` validation.
@@ -21,20 +24,15 @@ type TemperatureData struct {
 	Provider    string   `json:"provider" mod:"trim" validate:"required,max=50,provider" example:"sht30"`
 }
 
-// Location is the optional location fix of an upload, provided by a paired mobile.
-type Location struct {
-	Lat      *float64 `json:"lat" validate:"required,gte=-90,lte=90" example:"24.8607"`
-	Lon      *float64 `json:"lon" validate:"required,gte=-180,lte=180" example:"67.0011"`
-	Provider string   `json:"provider" mod:"trim" validate:"required,max=50,provider" example:"mobile"`
-}
-
 // UploadRequest is the payload a device sends to POST /data.
 type UploadRequest struct {
 	PMSData         *PMSData         `json:"pms_data" validate:"required"`
 	AQI             *int             `json:"aqi" validate:"required,gte=0" example:"57"`
 	TemperatureData *TemperatureData `json:"temperature_data" validate:"required"`
-	// Location is optional: the device may have no paired mobile at upload time.
-	Location *Location `json:"location"`
+	// Location is ignored, whatever it holds. Firmware up to 0.4.16 sends it
+	// with every reading, and unknown fields are refused, so it stays listed.
+	// Locations come through POST /device/location.
+	Location json.RawMessage `json:"location" swaggerignore:"true"`
 }
 
 // UploadedReading acknowledges a stored reading.

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicereading"
+	"go-aiq-backend/internal/platform/ent/locationlog"
 	"strings"
 	"time"
 
@@ -39,6 +40,8 @@ type DeviceReading struct {
 	HeatIndex float64 `json:"heat_index,omitempty"`
 	// Temperature sensor model, e.g. "sht30"
 	TemperatureProvider string `json:"temperature_provider,omitempty"`
+	// Where the device was when the reading arrived; null if it had no location
+	LocationLogID *int64 `json:"location_log_id,omitempty"`
 	// Latitude when the reading was taken; absent if no location fix
 	Lat *float64 `json:"lat,omitempty"`
 	// Longitude when the reading was taken; absent if no location fix
@@ -57,9 +60,11 @@ type DeviceReading struct {
 type DeviceReadingEdges struct {
 	// Device holds the value of the device edge.
 	Device *Device `json:"device,omitempty"`
+	// LocationLog holds the value of the location_log edge.
+	LocationLog *LocationLog `json:"location_log,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // DeviceOrErr returns the Device value or an error if the edge
@@ -73,6 +78,17 @@ func (e DeviceReadingEdges) DeviceOrErr() (*Device, error) {
 	return nil, &NotLoadedError{edge: "device"}
 }
 
+// LocationLogOrErr returns the LocationLog value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e DeviceReadingEdges) LocationLogOrErr() (*LocationLog, error) {
+	if e.LocationLog != nil {
+		return e.LocationLog, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: locationlog.Label}
+	}
+	return nil, &NotLoadedError{edge: "location_log"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*DeviceReading) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -80,7 +96,7 @@ func (*DeviceReading) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case devicereading.FieldPm10, devicereading.FieldPm25, devicereading.FieldPm100, devicereading.FieldTemperature, devicereading.FieldHumidity, devicereading.FieldHeatIndex, devicereading.FieldLat, devicereading.FieldLon:
 			values[i] = new(sql.NullFloat64)
-		case devicereading.FieldID, devicereading.FieldAqi:
+		case devicereading.FieldID, devicereading.FieldAqi, devicereading.FieldLocationLogID:
 			values[i] = new(sql.NullInt64)
 		case devicereading.FieldPmsProvider, devicereading.FieldTemperatureProvider, devicereading.FieldLocationProvider:
 			values[i] = new(sql.NullString)
@@ -169,6 +185,13 @@ func (_m *DeviceReading) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TemperatureProvider = value.String
 			}
+		case devicereading.FieldLocationLogID:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field location_log_id", values[i])
+			} else if value.Valid {
+				_m.LocationLogID = new(int64)
+				*_m.LocationLogID = value.Int64
+			}
 		case devicereading.FieldLat:
 			if value, ok := values[i].(*sql.NullFloat64); !ok {
 				return fmt.Errorf("unexpected type %T for field lat", values[i])
@@ -211,6 +234,11 @@ func (_m *DeviceReading) Value(name string) (ent.Value, error) {
 // QueryDevice queries the "device" edge of the DeviceReading entity.
 func (_m *DeviceReading) QueryDevice() *DeviceQuery {
 	return NewDeviceReadingClient(_m.config).QueryDevice(_m)
+}
+
+// QueryLocationLog queries the "location_log" edge of the DeviceReading entity.
+func (_m *DeviceReading) QueryLocationLog() *LocationLogQuery {
+	return NewDeviceReadingClient(_m.config).QueryLocationLog(_m)
 }
 
 // Update returns a builder for updating this DeviceReading.
@@ -265,6 +293,11 @@ func (_m *DeviceReading) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("temperature_provider=")
 	builder.WriteString(_m.TemperatureProvider)
+	builder.WriteString(", ")
+	if v := _m.LocationLogID; v != nil {
+		builder.WriteString("location_log_id=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteString(", ")
 	if v := _m.Lat; v != nil {
 		builder.WriteString("lat=")

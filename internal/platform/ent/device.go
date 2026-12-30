@@ -53,9 +53,11 @@ type DeviceEdges struct {
 	OtaJobs []*OtaJob `json:"ota_jobs,omitempty"`
 	// Logs holds the value of the logs edge.
 	Logs []*DeviceLog `json:"logs,omitempty"`
+	// LocationLogs holds the value of the location_logs edge.
+	LocationLogs []*LocationLog `json:"location_logs,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [4]bool
 }
 
 // ReadingsOrErr returns the Readings value or an error if the edge
@@ -83,6 +85,15 @@ func (e DeviceEdges) LogsOrErr() ([]*DeviceLog, error) {
 		return e.Logs, nil
 	}
 	return nil, &NotLoadedError{edge: "logs"}
+}
+
+// LocationLogsOrErr returns the LocationLogs value or an error if the edge
+// was not loaded in eager-loading.
+func (e DeviceEdges) LocationLogsOrErr() ([]*LocationLog, error) {
+	if e.loadedTypes[3] {
+		return e.LocationLogs, nil
+	}
+	return nil, &NotLoadedError{edge: "location_logs"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -207,6 +218,11 @@ func (_m *Device) QueryOtaJobs() *OtaJobQuery {
 // QueryLogs queries the "logs" edge of the Device entity.
 func (_m *Device) QueryLogs() *DeviceLogQuery {
 	return NewDeviceClient(_m.config).QueryLogs(_m)
+}
+
+// QueryLocationLogs queries the "location_logs" edge of the Device entity.
+func (_m *Device) QueryLocationLogs() *LocationLogQuery {
+	return NewDeviceClient(_m.config).QueryLocationLogs(_m)
 }
 
 // Update returns a builder for updating this Device.

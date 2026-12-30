@@ -78,6 +78,8 @@ func (Device) Edges() []ent.Edge {
 			Annotations(entsql.OnDelete(entsql.Cascade)),
 		edge.To("logs", DeviceLog.Type).
 			Annotations(entsql.OnDelete(entsql.Cascade)),
+		edge.To("location_logs", LocationLog.Type).
+			Annotations(entsql.OnDelete(entsql.Cascade)),
 	}
 }
 

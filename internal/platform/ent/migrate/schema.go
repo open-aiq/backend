@@ -96,6 +96,7 @@ var (
 		{Name: "location_provider", Type: field.TypeString, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "device_id", Type: field.TypeUUID},
+		{Name: "location_log_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// DeviceReadingsTable holds the schema information for the "device_readings" table.
 	DeviceReadingsTable = &schema.Table{
@@ -109,6 +110,12 @@ var (
 				RefColumns: []*schema.Column{DevicesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
+			{
+				Symbol:     "device_readings_location_logs_readings",
+				Columns:    []*schema.Column{DeviceReadingsColumns[15]},
+				RefColumns: []*schema.Column{LocationLogsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
 		},
 		Indexes: []*schema.Index{
 			{
@@ -120,6 +127,11 @@ var (
 				Name:    "devicereading_device_id_created_at",
 				Unique:  false,
 				Columns: []*schema.Column{DeviceReadingsColumns[14], DeviceReadingsColumns[13]},
+			},
+			{
+				Name:    "devicereading_location_log_id",
+				Unique:  false,
+				Columns: []*schema.Column{DeviceReadingsColumns[15]},
 			},
 		},
 	}
@@ -138,6 +150,38 @@ var (
 		Name:       "firmware_releases",
 		Columns:    FirmwareReleasesColumns,
 		PrimaryKey: []*schema.Column{FirmwareReleasesColumns[0]},
+	}
+	// LocationLogsColumns holds the columns for the "location_logs" table.
+	LocationLogsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "lat", Type: field.TypeFloat64},
+		{Name: "lon", Type: field.TypeFloat64},
+		{Name: "address", Type: field.TypeString, Nullable: true, Size: 800},
+		{Name: "source", Type: field.TypeEnum, Enums: []string{"monitor", "app"}},
+		{Name: "taken_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "device_id", Type: field.TypeUUID},
+	}
+	// LocationLogsTable holds the schema information for the "location_logs" table.
+	LocationLogsTable = &schema.Table{
+		Name:       "location_logs",
+		Columns:    LocationLogsColumns,
+		PrimaryKey: []*schema.Column{LocationLogsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "location_logs_devices_location_logs",
+				Columns:    []*schema.Column{LocationLogsColumns[7]},
+				RefColumns: []*schema.Column{DevicesColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "locationlog_device_id_taken_at",
+				Unique:  true,
+				Columns: []*schema.Column{LocationLogsColumns[7], LocationLogsColumns[5]},
+			},
+		},
 	}
 	// OtaJobsColumns holds the columns for the "ota_jobs" table.
 	OtaJobsColumns = []*schema.Column{
@@ -193,6 +237,7 @@ var (
 		DeviceLogsTable,
 		DeviceReadingsTable,
 		FirmwareReleasesTable,
+		LocationLogsTable,
 		OtaJobsTable,
 	}
 )
@@ -200,6 +245,8 @@ var (
 func init() {
 	DeviceLogsTable.ForeignKeys[0].RefTable = DevicesTable
 	DeviceReadingsTable.ForeignKeys[0].RefTable = DevicesTable
+	DeviceReadingsTable.ForeignKeys[1].RefTable = LocationLogsTable
+	LocationLogsTable.ForeignKeys[0].RefTable = DevicesTable
 	OtaJobsTable.ForeignKeys[0].RefTable = DevicesTable
 	OtaJobsTable.ForeignKeys[1].RefTable = FirmwareReleasesTable
 }

@@ -32,7 +32,6 @@ func TestUploadRequestRejectsInvalidNestedValues(t *testing.T) {
 		body string
 	}{
 		{"humidity", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":101,"heat_index":20,"provider":"sht30"}}`},
-		{"partial location", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"sht30"},"location":{"lat":24,"provider":"mobile"}}`},
 		{"provider casing", `{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"PMS5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"sht30"}}`},
 	}
 	for _, tt := range tests {
@@ -46,6 +45,23 @@ func TestUploadRequestRejectsInvalidNestedValues(t *testing.T) {
 				t.Fatalf("status = %d, body = %s", recorder.Code, recorder.Body.String())
 			}
 		})
+	}
+}
+
+// Older firmware still sends a location with every reading. It's ignored, and
+// a bad one must not cost the reading.
+func TestUploadRequestIgnoresLocation(t *testing.T) {
+	for _, location := range []string{
+		`{"lat":24.86,"lon":67.0,"provider":"mobile"}`,
+		`{"lat":999,"extra":true}`,
+		`null`,
+		`"nowhere"`,
+	} {
+		c, recorder := readingContext(`{"pms_data":{"pm1_0":1,"pm2_5":1,"pm10_0":1,"provider":"pms5003"},"aqi":1,"temperature_data":{"temperature":20,"humidity":50,"heat_index":20,"provider":"sht30"},"location":` + location + `}`)
+		var request UploadRequest
+		if !input.BindJSON(c, &request) {
+			t.Errorf("location %s: status = %d, body = %s", location, recorder.Code, recorder.Body.String())
+		}
 	}
 }
 

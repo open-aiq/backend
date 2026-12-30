@@ -23,7 +23,7 @@ func NewHandler(service *Service) *Handler {
 // Upload godoc
 //
 // @Summary Upload a sensor reading
-// @Description Stores one full sensor reading (particulate matter, AQI, temperature, optional location). The device authenticates with its X-Device-ID and X-Device-Key headers. Limited to 30 uploads per device per minute.
+// @Description Stores one full sensor reading (particulate matter, AQI, temperature) against the device's current location. The device authenticates with its X-Device-ID and X-Device-Key headers. Limited to 30 uploads per device per minute.
 // @Tags Device Data
 // @Accept json
 // @Produce json

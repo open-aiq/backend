@@ -103,9 +103,11 @@ definitions:
         example: 67.0011
         type: number
       provider:
-        example: mobile
+        description: 'Provider is who sent the location: "monitor" or "app".'
+        example: app
         type: string
       timestamp:
+        description: Timestamp is when the location was taken.
         type: string
     type: object
   airquality.PublicMapDevice:
@@ -312,6 +314,72 @@ definitions:
       data:
         $ref: '#/definitions/device.Device'
     type: object
+  devicelocation.ListResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/devicelocation.Location'
+        type: array
+    type: object
+  devicelocation.Location:
+    properties:
+      address:
+        example: 1 Example Street, Karachi, Pakistan
+        type: string
+      created_at:
+        description: CreatedAt is when the backend received the entry.
+        type: string
+      id:
+        type: integer
+      lat:
+        example: 24.8607
+        type: number
+      lon:
+        example: 67.0011
+        type: number
+      source:
+        description: Source is who sent the entry.
+        enum:
+        - monitor
+        - app
+        example: app
+        type: string
+      taken_at:
+        description: TakenAt is when the app took the location. The newest one is
+          current.
+        type: string
+    type: object
+  devicelocation.LocationResponse:
+    properties:
+      data:
+        $ref: '#/definitions/devicelocation.Location'
+    type: object
+  devicelocation.LogRequest:
+    properties:
+      address:
+        description: Address is left out when only the coordinates are known.
+        example: 1 Example Street, Karachi, Pakistan
+        maxLength: 200
+        type: string
+      lat:
+        example: 24.8607
+        maximum: 90
+        minimum: -90
+        type: number
+      lon:
+        example: 67.0011
+        maximum: 180
+        minimum: -180
+        type: number
+      ts:
+        description: Ts is when the app took the location, in Unix seconds.
+        example: 1793700000
+        type: integer
+    required:
+    - lat
+    - lon
+    - ts
+    type: object
   devicelog.Entry:
     properties:
       boot_count:
@@ -406,27 +474,6 @@ definitions:
         example: 12
         type: integer
     type: object
-  devicereading.Location:
-    properties:
-      lat:
-        example: 24.8607
-        maximum: 90
-        minimum: -90
-        type: number
-      lon:
-        example: 67.0011
-        maximum: 180
-        minimum: -180
-        type: number
-      provider:
-        example: mobile
-        maxLength: 50
-        type: string
-    required:
-    - lat
-    - lon
-    - provider
-    type: object
   devicereading.PMSData:
     properties:
       pm1_0:
@@ -480,11 +527,6 @@ definitions:
         example: 57
         minimum: 0
         type: integer
-      location:
-        allOf:
-        - $ref: '#/definitions/devicereading.Location'
-        description: 'Location is optional: the device may have no paired mobile at
-          upload time.'
       pms_data:
         $ref: '#/definitions/devicereading.PMSData'
       temperature_data:
@@ -880,9 +922,9 @@ paths:
     post:
       consumes:
       - application/json
-      description: Stores one full sensor reading (particulate matter, AQI, temperature,
-        optional location). The device authenticates with its X-Device-ID and X-Device-Key
-        headers. Limited to 30 uploads per device per minute.
+      description: Stores one full sensor reading (particulate matter, AQI, temperature)
+        against the device's current location. The device authenticates with its X-Device-ID
+        and X-Device-Key headers. Limited to 30 uploads per device per minute.
       parameters:
       - description: Public device id (dev_...)
         in: header
@@ -940,6 +982,73 @@ paths:
           schema:
             $ref: '#/definitions/problem.Problem'
       summary: Upload a sensor reading
+      tags:
+      - Device Data
+  /device/location:
+    post:
+      consumes:
+      - application/json
+      description: Adds a location to the calling device's log. A device sends each
+        location once, after the app sets it. The entry with the newest ts is current;
+        an older one is stored without replacing it, and a repeated ts changes nothing.
+        Limited to 30 per device per hour.
+      parameters:
+      - description: Public device id (dev_...)
+        in: header
+        name: X-Device-ID
+        required: true
+        type: string
+      - description: Secret device key (sk_...)
+        in: header
+        name: X-Device-Key
+        required: true
+        type: string
+      - description: Running firmware version
+        in: header
+        name: X-Firmware-Version
+        type: string
+      - description: Location
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/devicelocation.LogRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/devicelocation.LocationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      summary: Send a new location (device)
       tags:
       - Device Data
   /device/logs:
@@ -1376,6 +1485,103 @@ paths:
       summary: Get historical air quality data for one device
       tags:
       - Air Quality
+  /devices/{id}/locations:
+    get:
+      description: Returns the device's 50 latest locations, newest taken first, so
+        the first one is current. Only the owner can see them, and addresses appear
+        nowhere else.
+      parameters:
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/devicelocation.ListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List a device's locations
+      tags:
+      - Devices
+    post:
+      consumes:
+      - application/json
+      description: Adds a location to the device's log without needing the device
+        itself. The entry with the newest ts is current, and new readings are stored
+        against it. A repeated ts changes nothing.
+      parameters:
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Location
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/devicelocation.LogRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/devicelocation.LocationResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Set a device's location
+      tags:
+      - Devices
   /devices/{id}/logs:
     get:
       description: Returns the device's log entries, newest first. level is the minimum

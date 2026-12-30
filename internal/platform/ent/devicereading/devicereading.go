@@ -34,6 +34,8 @@ const (
 	FieldHeatIndex = "heat_index"
 	// FieldTemperatureProvider holds the string denoting the temperature_provider field in the database.
 	FieldTemperatureProvider = "temperature_provider"
+	// FieldLocationLogID holds the string denoting the location_log_id field in the database.
+	FieldLocationLogID = "location_log_id"
 	// FieldLat holds the string denoting the lat field in the database.
 	FieldLat = "lat"
 	// FieldLon holds the string denoting the lon field in the database.
@@ -44,6 +46,8 @@ const (
 	FieldCreatedAt = "created_at"
 	// EdgeDevice holds the string denoting the device edge name in mutations.
 	EdgeDevice = "device"
+	// EdgeLocationLog holds the string denoting the location_log edge name in mutations.
+	EdgeLocationLog = "location_log"
 	// Table holds the table name of the devicereading in the database.
 	Table = "device_readings"
 	// DeviceTable is the table that holds the device relation/edge.
@@ -53,6 +57,13 @@ const (
 	DeviceInverseTable = "devices"
 	// DeviceColumn is the table column denoting the device relation/edge.
 	DeviceColumn = "device_id"
+	// LocationLogTable is the table that holds the location_log relation/edge.
+	LocationLogTable = "device_readings"
+	// LocationLogInverseTable is the table name for the LocationLog entity.
+	// It exists in this package in order to avoid circular dependency with the "locationlog" package.
+	LocationLogInverseTable = "location_logs"
+	// LocationLogColumn is the table column denoting the location_log relation/edge.
+	LocationLogColumn = "location_log_id"
 )
 
 // Columns holds all SQL columns for devicereading fields.
@@ -68,6 +79,7 @@ var Columns = []string{
 	FieldHumidity,
 	FieldHeatIndex,
 	FieldTemperatureProvider,
+	FieldLocationLogID,
 	FieldLat,
 	FieldLon,
 	FieldLocationProvider,
@@ -165,6 +177,11 @@ func ByTemperatureProvider(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTemperatureProvider, opts...).ToFunc()
 }
 
+// ByLocationLogID orders the results by the location_log_id field.
+func ByLocationLogID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLocationLogID, opts...).ToFunc()
+}
+
 // ByLat orders the results by the lat field.
 func ByLat(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLat, opts...).ToFunc()
@@ -191,10 +208,24 @@ func ByDeviceField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newDeviceStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByLocationLogField orders the results by location_log field.
+func ByLocationLogField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newLocationLogStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newDeviceStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(DeviceInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, DeviceTable, DeviceColumn),
+	)
+}
+func newLocationLogStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(LocationLogInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, LocationLogTable, LocationLogColumn),
 	)
 }

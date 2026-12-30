@@ -13,6 +13,7 @@ import (
 	"go-aiq-backend/internal/account"
 	"go-aiq-backend/internal/airquality"
 	"go-aiq-backend/internal/device"
+	"go-aiq-backend/internal/devicelocation"
 	"go-aiq-backend/internal/devicelog"
 	"go-aiq-backend/internal/devicereading"
 	"go-aiq-backend/internal/firmware"
@@ -42,6 +43,7 @@ var wantRoutes = map[string]string{
 	"GET /api/v1/devices":                       signedIn,
 	"GET /api/v1/devices/:id/current":           signedIn,
 	"GET /api/v1/devices/:id/historical":        signedIn,
+	"GET /api/v1/devices/:id/locations":         signedIn,
 	"GET /api/v1/devices/:id/logs":              signedIn,
 	"GET /api/v1/devices/:id/ota":               signedIn,
 	"GET /api/v1/public/devices":                public,
@@ -52,9 +54,11 @@ var wantRoutes = map[string]string{
 	"GET /api/v1/version":                       open,
 	"PATCH /api/v1/devices/:id":                 signedIn,
 	"POST /api/v1/data":                         devices,
+	"POST /api/v1/device/location":              devices,
 	"POST /api/v1/device/logs":                  devices,
 	"POST /api/v1/device/ota/status":            devices,
 	"POST /api/v1/devices":                      signedIn,
+	"POST /api/v1/devices/:id/locations":        signedIn,
 	"POST /api/v1/devices/:id/ota/approve":      signedIn,
 	"POST /api/v1/devices/:id/ota/cancel":       signedIn,
 	"POST /api/v1/devices/:id/rotate-key":       signedIn,
@@ -82,6 +86,7 @@ func newRouter() *gin.Engine {
 		Device:     &device.Handler{},
 		Firmware:   &firmware.Handler{},
 		Logs:       &devicelog.Handler{},
+		Locations:  &devicelocation.Handler{},
 		Readings:   &devicereading.Handler{},
 		Account:    &account.Handler{},
 	}, server.Guards{

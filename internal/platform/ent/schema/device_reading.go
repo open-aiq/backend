@@ -11,8 +11,8 @@ import (
 )
 
 // DeviceReading holds the schema definition for a full sensor reading uploaded
-// by a device: particulate matter, calculated AQI, temperature, and an optional
-// location fix. One row per device upload.
+// by a device: particulate matter, calculated AQI and temperature, pointing at
+// the location the device had. One row per device upload.
 type DeviceReading struct {
 	ent.Schema
 }
@@ -52,6 +52,13 @@ func (DeviceReading) Fields() []ent.Field {
 		field.String("temperature_provider").
 			NotEmpty().
 			Comment(`Temperature sensor model, e.g. "sht30"`),
+		field.Int64("location_log_id").
+			Optional().
+			Nillable().
+			Immutable().
+			Comment("Where the device was when the reading arrived; null if it had no location"),
+		// lat, lon and location_provider are no longer written or read:
+		// location_log_id replaced them. Drop them in the next release.
 		field.Float("lat").
 			Optional().
 			Nillable().
@@ -83,6 +90,11 @@ func (DeviceReading) Edges() []ent.Edge {
 			Unique().
 			Required().
 			Immutable(),
+		edge.From("location_log", LocationLog.Type).
+			Ref("readings").
+			Field("location_log_id").
+			Unique().
+			Immutable(),
 	}
 }
 
@@ -93,5 +105,7 @@ func (DeviceReading) Indexes() []ent.Index {
 		index.Fields("created_at"),
 		// Per-device time-series queries.
 		index.Fields("device_id", "created_at"),
+		// Deleting a location log looks up the readings that point at it.
+		index.Fields("location_log_id"),
 	}
 }
