@@ -6,12 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go-aiq-backend/internal/platform/ent/admin"
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
 	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
+	"go-aiq-backend/internal/platform/ent/pushtoken"
 	"reflect"
 	"sync"
 
@@ -78,12 +80,14 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			admin.Table:           admin.ValidColumn,
 			device.Table:          device.ValidColumn,
 			devicelog.Table:       devicelog.ValidColumn,
 			devicereading.Table:   devicereading.ValidColumn,
 			firmwarerelease.Table: firmwarerelease.ValidColumn,
 			locationlog.Table:     locationlog.ValidColumn,
 			otajob.Table:          otajob.ValidColumn,
+			pushtoken.Table:       pushtoken.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

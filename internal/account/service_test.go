@@ -18,6 +18,11 @@ func (r *recorder) DeleteOwnedDevices(_ context.Context, ownerID string) (int, e
 	return 2, r.deleteErr
 }
 
+func (r *recorder) DeleteUserRecords(_ context.Context, userID string) error {
+	r.calls = append(r.calls, "records:"+userID)
+	return nil
+}
+
 func (r *recorder) Delete(_ context.Context, userID string) error {
 	r.calls = append(r.calls, "user:"+userID)
 	return r.usersErr
@@ -28,7 +33,7 @@ func TestDeleteRemovesDataBeforeTheUser(t *testing.T) {
 	if err := NewService(r, r).Delete(context.Background(), "user_1"); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"devices:user_1", "user:user_1"}
+	want := []string{"devices:user_1", "records:user_1", "user:user_1"}
 	if !slices.Equal(r.calls, want) {
 		t.Fatalf("calls = %v, want %v", r.calls, want)
 	}

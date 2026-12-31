@@ -11,12 +11,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go-aiq-backend/internal/account"
+	"go-aiq-backend/internal/admin"
 	"go-aiq-backend/internal/airquality"
 	"go-aiq-backend/internal/device"
 	"go-aiq-backend/internal/devicelocation"
 	"go-aiq-backend/internal/devicelog"
 	"go-aiq-backend/internal/devicereading"
 	"go-aiq-backend/internal/firmware"
+	"go-aiq-backend/internal/push"
 	"go-aiq-backend/internal/server"
 	"go-aiq-backend/internal/version"
 )
@@ -25,6 +27,7 @@ import (
 const (
 	open     = "open"      // anyone
 	signedIn = "signed-in" // a Clerk session
+	admins   = "admin"     // a Clerk session of an admin
 	public   = "public"    // anyone, inside the per-IP budget
 	devices  = "device"    // a device id and key
 	token    = "token"     // the firmware publish token
@@ -34,35 +37,56 @@ const (
 // Devices, the app and the dashboard call these paths, so a change here is a
 // contract change: update the clients and the docs with it.
 var wantRoutes = map[string]string{
-	"DELETE /api/v1/account":                    signedIn,
-	"DELETE /api/v1/devices/:id":                signedIn,
-	"GET /api/v1/air-quality/current":           signedIn,
-	"GET /api/v1/air-quality/custom":            signedIn,
-	"GET /api/v1/air-quality/historical":        signedIn,
-	"GET /api/v1/device/ota":                    devices,
-	"GET /api/v1/devices":                       signedIn,
-	"GET /api/v1/devices/:id/current":           signedIn,
-	"GET /api/v1/devices/:id/historical":        signedIn,
-	"GET /api/v1/devices/:id/locations":         signedIn,
-	"GET /api/v1/devices/:id/logs":              signedIn,
-	"GET /api/v1/devices/:id/ota":               signedIn,
-	"GET /api/v1/public/devices":                public,
-	"GET /api/v1/public/devices/:id":            public,
-	"GET /api/v1/public/devices/:id/current":    public,
-	"GET /api/v1/public/devices/:id/historical": public,
-	"GET /api/v1/public/map/devices":            public,
-	"GET /api/v1/version":                       open,
-	"PATCH /api/v1/devices/:id":                 signedIn,
-	"POST /api/v1/data":                         devices,
-	"POST /api/v1/device/location":              devices,
-	"POST /api/v1/device/logs":                  devices,
-	"POST /api/v1/device/ota/status":            devices,
-	"POST /api/v1/devices":                      signedIn,
-	"POST /api/v1/devices/:id/locations":        signedIn,
-	"POST /api/v1/devices/:id/ota/approve":      signedIn,
-	"POST /api/v1/devices/:id/ota/cancel":       signedIn,
-	"POST /api/v1/devices/:id/rotate-key":       signedIn,
-	"POST /api/v1/firmware/releases":            token,
+	"DELETE /api/v1/account":                                  signedIn,
+	"DELETE /api/v1/admin/admins/:id":                         admins,
+	"DELETE /api/v1/admin/users/:userId":                      admins,
+	"DELETE /api/v1/admin/users/:userId/devices/:id":          admins,
+	"DELETE /api/v1/devices/:id":                              signedIn,
+	"DELETE /api/v1/push-tokens":                              signedIn,
+	"GET /api/v1/admin/admins":                                admins,
+	"GET /api/v1/admin/devices":                               admins,
+	"GET /api/v1/admin/me":                                    admins,
+	"GET /api/v1/admin/users":                                 admins,
+	"GET /api/v1/admin/users/:userId":                         admins,
+	"GET /api/v1/admin/users/:userId/devices":                 admins,
+	"GET /api/v1/admin/users/:userId/devices/:id/current":     admins,
+	"GET /api/v1/admin/users/:userId/devices/:id/historical":  admins,
+	"GET /api/v1/admin/users/:userId/devices/:id/locations":   admins,
+	"GET /api/v1/admin/users/:userId/devices/:id/log-filters": admins,
+	"GET /api/v1/admin/users/:userId/devices/:id/logs":        admins,
+	"PATCH /api/v1/admin/users/:userId":                       admins,
+	"PATCH /api/v1/admin/users/:userId/devices/:id":           admins,
+	"POST /api/v1/admin/admins":                               admins,
+	"POST /api/v1/admin/users/:userId/suspend":                admins,
+	"POST /api/v1/admin/users/:userId/unsuspend":              admins,
+	"PUT /api/v1/push-tokens":                                 signedIn,
+	"GET /api/v1/air-quality/current":                         signedIn,
+	"GET /api/v1/air-quality/custom":                          signedIn,
+	"GET /api/v1/air-quality/historical":                      signedIn,
+	"GET /api/v1/device/ota":                                  devices,
+	"GET /api/v1/devices":                                     signedIn,
+	"GET /api/v1/devices/:id/current":                         signedIn,
+	"GET /api/v1/devices/:id/historical":                      signedIn,
+	"GET /api/v1/devices/:id/locations":                       signedIn,
+	"POST /api/v1/devices/:id/locations":                      signedIn,
+	"POST /api/v1/device/location":                            devices,
+	"GET /api/v1/devices/:id/logs":                            signedIn,
+	"GET /api/v1/devices/:id/ota":                             signedIn,
+	"GET /api/v1/public/devices":                              public,
+	"GET /api/v1/public/devices/:id":                          public,
+	"GET /api/v1/public/devices/:id/current":                  public,
+	"GET /api/v1/public/devices/:id/historical":               public,
+	"GET /api/v1/public/map/devices":                          public,
+	"GET /api/v1/version":                                     open,
+	"PATCH /api/v1/devices/:id":                               signedIn,
+	"POST /api/v1/data":                                       devices,
+	"POST /api/v1/device/logs":                                devices,
+	"POST /api/v1/device/ota/status":                          devices,
+	"POST /api/v1/devices":                                    signedIn,
+	"POST /api/v1/devices/:id/ota/approve":                    signedIn,
+	"POST /api/v1/devices/:id/ota/cancel":                     signedIn,
+	"POST /api/v1/devices/:id/rotate-key":                     signedIn,
+	"POST /api/v1/firmware/releases":                          token,
 }
 
 // guardHeader records which sentinel guard ran.
@@ -77,7 +101,17 @@ func sentinel(name string) gin.HandlerFunc {
 	}
 }
 
-func newRouter() *gin.Engine {
+// passing records its name like sentinel, then lets the request through.
+func passing(name string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Writer.Header().Add(guardHeader, name)
+		c.Next()
+	}
+}
+
+func newRouter() *gin.Engine { return newRouterWith(sentinel(signedIn)) }
+
+func newRouterWith(signedInGuard gin.HandlerFunc) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	server.RegisterAPI(r, server.Handlers{
@@ -89,8 +123,11 @@ func newRouter() *gin.Engine {
 		Locations:  &devicelocation.Handler{},
 		Readings:   &devicereading.Handler{},
 		Account:    &account.Handler{},
+		Push:       &push.Handler{},
+		Admin:      &admin.Handler{},
 	}, server.Guards{
-		SignedIn:             sentinel(signedIn),
+		SignedIn:             signedInGuard,
+		Admin:                sentinel(admins),
 		Public:               sentinel(public),
 		Device:               sentinel(devices),
 		FirmwarePublishToken: "test-publish-token",
@@ -134,10 +171,32 @@ func TestRouteGuards(t *testing.T) {
 			if len(ran) != 0 || w.Code != http.StatusUnauthorized {
 				t.Errorf("%s: want the publish token to refuse with 401, got guards %v and %d", route, ran, w.Code)
 			}
+		case admins:
+			// Refused at sign-in here; TestAdminRoutes checks the second guard.
+			if len(ran) != 1 || ran[0] != signedIn || w.Code != http.StatusTeapot {
+				t.Errorf("%s: want sign-in checked first, got guards %v and %d", route, ran, w.Code)
+			}
 		default:
 			if len(ran) != 1 || ran[0] != guard || w.Code != http.StatusTeapot {
 				t.Errorf("%s: want only the %s guard, got guards %v and %d", route, guard, ran, w.Code)
 			}
+		}
+	}
+}
+
+// TestAdminRoutes signs in without admin access and checks that every admin
+// route is then refused by the admin guard.
+func TestAdminRoutes(t *testing.T) {
+	r := newRouterWith(passing(signedIn))
+	for route, guard := range wantRoutes {
+		if guard != admins {
+			continue
+		}
+		method, path, _ := strings.Cut(route, " ")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+		if ran := w.Header().Values(guardHeader); strings.Join(ran, ",") != signedIn+","+admins || w.Code != http.StatusTeapot {
+			t.Errorf("%s: want the sign-in then admin guards, got %v and %d", route, ran, w.Code)
 		}
 	}
 }

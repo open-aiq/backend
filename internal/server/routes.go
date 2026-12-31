@@ -8,12 +8,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"go-aiq-backend/internal/account"
+	"go-aiq-backend/internal/admin"
 	"go-aiq-backend/internal/airquality"
 	"go-aiq-backend/internal/device"
 	"go-aiq-backend/internal/devicelocation"
 	"go-aiq-backend/internal/devicelog"
 	"go-aiq-backend/internal/devicereading"
 	"go-aiq-backend/internal/firmware"
+	"go-aiq-backend/internal/push"
 	"go-aiq-backend/internal/version"
 )
 
@@ -30,12 +32,16 @@ type Handlers struct {
 	Locations  *devicelocation.Handler
 	Readings   *devicereading.Handler
 	Account    *account.Handler
+	Push       *push.Handler
+	Admin      *admin.Handler
 }
 
 // Guards decide who may call each group of routes.
 type Guards struct {
 	// SignedIn checks the Clerk session on the owner routes.
 	SignedIn gin.HandlerFunc
+	// Admin checks that the signed-in user is an admin.
+	Admin gin.HandlerFunc
 	// Public is the per-IP budget shared by the /public routes.
 	Public gin.HandlerFunc
 	// Device checks a physical device's id and key.
@@ -59,6 +65,10 @@ func RegisterAPI(r gin.IRouter, h Handlers, g Guards) {
 	h.Logs.RegisterRoutes(signedIn)
 	h.Locations.RegisterRoutes(signedIn)
 	h.Account.RegisterRoutes(signedIn)
+	h.Push.RegisterRoutes(signedIn)
+
+	// Admin routes: a signed-in user who is also an admin.
+	h.Admin.RegisterRoutes(signedIn.Group("", g.Admin))
 
 	// Public routes: no sign-in, one shared per-IP budget.
 	public := api.Group("", g.Public)

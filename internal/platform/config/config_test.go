@@ -51,6 +51,7 @@ func TestParseRejectsInvalidConfiguration(t *testing.T) {
 		"short publish token":     func(env []string) []string { return replace(env, "FIRMWARE_PUBLISH_TOKEN", "short") },
 		"invalid trusted proxy":   func(env []string) []string { return replace(env, "TRUSTED_PROXIES", "10.0.0.0/8,render") },
 		"missing trusted proxies": func(env []string) []string { return remove(env, "TRUSTED_PROXIES") },
+		"invalid seed email":      func(env []string) []string { return append(env, "ADMIN_SEED_EMAIL=nope") },
 		"invalid native flag":     func(env []string) []string { return replace(env, "CLERK_ALLOW_NATIVE_CLIENTS", "maybe") },
 	}
 	for name, mutate := range tests {
