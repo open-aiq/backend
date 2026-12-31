@@ -16,6 +16,7 @@ import (
 // NewRelease is a firmware release to store.
 type NewRelease struct {
 	Version string
+	Screen  string
 	URL     string
 	SHA256  string
 	Size    int64
@@ -37,14 +38,15 @@ type JobUpdate struct {
 // Repository defines data access for firmware releases and OTA jobs.
 type Repository interface {
 	// CreateRelease stores a release, or returns ErrReleaseExists for a
-	// duplicate version.
+	// duplicate version and screen.
 	CreateRelease(ctx context.Context, release NewRelease) (*ent.FirmwareRelease, error)
 	ListReleases(ctx context.Context) ([]*ent.FirmwareRelease, error)
 	// GetRelease returns the release, or ErrReleaseNotFound.
 	GetRelease(ctx context.Context, id uuid.UUID) (*ent.FirmwareRelease, error)
 	// GetOwnedDevice returns owner.ErrDeviceNotFound unless ownerID owns the device.
 	GetOwnedDevice(ctx context.Context, ownerID string, id uuid.UUID) (*ent.Device, error)
-	// LatestJob returns the newest job of a device (release loaded), or nil.
+	// LatestJob returns the newest job of a device (release and device
+	// loaded), or nil.
 	LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent.OtaJob, error)
 	// LatestJobs returns the newest job per device (release loaded).
 	LatestJobs(ctx context.Context, deviceIDs []uuid.UUID) (map[uuid.UUID]*ent.OtaJob, error)
@@ -69,6 +71,7 @@ func NewEntRepository(client *ent.Client) Repository {
 func (r *entRepository) CreateRelease(ctx context.Context, release NewRelease) (*ent.FirmwareRelease, error) {
 	created, err := r.client.FirmwareRelease.Create().
 		SetVersion(release.Version).
+		SetScreen(firmwarerelease.Screen(release.Screen)).
 		SetURL(release.URL).
 		SetSha256(release.SHA256).
 		SetSize(release.Size).
@@ -106,6 +109,7 @@ func (r *entRepository) LatestJob(ctx context.Context, deviceID uuid.UUID) (*ent
 	job, err := r.client.OtaJob.Query().
 		Where(otajob.DeviceID(deviceID)).
 		WithRelease().
+		WithDevice().
 		Order(otajob.ByCreatedAt(entsql.OrderDesc())).
 		First(ctx)
 	if ent.IsNotFound(err) {

@@ -26,7 +26,7 @@ func NewHandler(service *Service) *Handler {
 // Publish godoc
 //
 // @Summary Publish a firmware release
-// @Description Registers an OTA image hosted at an HTTPS URL. Nothing calls it automatically: after a device release, register the image by hand with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.
+// @Description Registers an OTA image hosted at an HTTPS URL. Each version has one image per screen. A device release registers both with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the one that matches their monitor's screen.
 // @Tags Firmware
 // @Accept json
 // @Produce json
@@ -63,7 +63,7 @@ func (h *Handler) Publish(c *gin.Context) {
 // DeviceOta godoc
 //
 // @Summary Get a device's firmware update state
-// @Description Returns the running firmware version, the newest newer release (if any) and the latest update job.
+// @Description Returns the running firmware version, the newest newer release for the device's screen (if any) and the latest update job.
 // @Tags Firmware
 // @Produce json
 //
@@ -181,6 +181,7 @@ func (h *Handler) Cancel(c *gin.Context) {
 // @Param X-Device-ID header string true "Public device id (dev_...)"
 // @Param X-Device-Key header string true "Secret device key (sk_...)"
 // @Param X-Firmware-Version header string false "Running firmware version"
+// @Param X-Screen header string false "Screen controller: sh1106 or ssd1306"
 //
 // @Success 200 {object} DeviceJobResponse
 // @Failure 401 {object} problem.Problem
@@ -211,6 +212,7 @@ func (h *Handler) DeviceCheck(c *gin.Context) {
 // @Param X-Device-ID header string true "Public device id (dev_...)"
 // @Param X-Device-Key header string true "Secret device key (sk_...)"
 // @Param X-Firmware-Version header string false "Running firmware version"
+// @Param X-Screen header string false "Screen controller: sh1106 or ssd1306"
 // @Param request body StatusReportRequest true "Progress report"
 //
 // @Success 200 {object} JobResponse
@@ -249,7 +251,7 @@ func writeError(c *gin.Context, err error, fallback string) {
 	case errors.Is(err, ErrImageTooLarge):
 		problem.Write(c, problem.Validation, "The image does not fit an OTA slot.", problem.Violation{In: problem.InBody, Name: "size", Code: problem.CodeMax, Detail: "size must not exceed the OTA slot size"})
 	case errors.Is(err, ErrReleaseExists):
-		problem.Write(c, problem.Conflict, "A release with this version already exists.")
+		problem.Write(c, problem.Conflict, "A release with this version and screen already exists.")
 	case errors.Is(err, owner.ErrDeviceNotFound):
 		problem.Write(c, problem.NotFound, "Device not found.")
 	case errors.Is(err, ErrReleaseNotFound):
@@ -260,6 +262,8 @@ func writeError(c *gin.Context, err error, fallback string) {
 		problem.Write(c, problem.Validation, "The device hasn't reported its firmware version yet. It will after its next upload.", problem.Violation{In: problem.InPath, Name: "id", Code: problem.CodeUnsupported, Detail: err.Error()})
 	case errors.Is(err, ErrNotNewer):
 		problem.Write(c, problem.Validation, "The release is not newer than the device firmware.", problem.Violation{In: problem.InBody, Name: "release_id", Code: problem.CodeNotNewer, Detail: err.Error()})
+	case errors.Is(err, ErrScreenMismatch):
+		problem.Write(c, problem.Validation, "The release is built for a different screen.", problem.Violation{In: problem.InBody, Name: "release_id", Code: problem.CodeUnsupported, Detail: err.Error()})
 	case errors.Is(err, ErrUpdateInProgress):
 		problem.Write(c, problem.Conflict, "An update is already downloading or installing.")
 	case errors.Is(err, ErrNothingToCancel):

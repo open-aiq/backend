@@ -33,6 +33,7 @@ func NewHandler(service *Service) *Handler {
 // @Param X-Device-ID header string true "Public device id (dev_...)"
 // @Param X-Device-Key header string true "Secret device key (sk_...)"
 // @Param X-Firmware-Version header string false "Running firmware version"
+// @Param X-Screen header string false "Screen controller: sh1106 or ssd1306"
 // @Param request body UploadRequest true "Log batch"
 //
 // @Success 201 {object} UploadResponse

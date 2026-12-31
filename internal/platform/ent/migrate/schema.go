@@ -35,6 +35,7 @@ var (
 		{Name: "is_public", Type: field.TypeBool, Default: false},
 		{Name: "is_location_public", Type: field.TypeBool, Default: false},
 		{Name: "firmware_version", Type: field.TypeString, Nullable: true, Size: 32},
+		{Name: "screen", Type: field.TypeEnum, Nullable: true, Enums: []string{"sh1106", "ssd1306"}},
 		{Name: "device_key", Type: field.TypeString},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -48,12 +49,12 @@ var (
 			{
 				Name:    "device_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{DevicesColumns[9]},
+				Columns: []*schema.Column{DevicesColumns[10]},
 			},
 			{
 				Name:    "device_owner_id_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{DevicesColumns[3], DevicesColumns[9]},
+				Columns: []*schema.Column{DevicesColumns[3], DevicesColumns[10]},
 			},
 		},
 	}
@@ -154,7 +155,8 @@ var (
 	// FirmwareReleasesColumns holds the columns for the "firmware_releases" table.
 	FirmwareReleasesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
-		{Name: "version", Type: field.TypeString, Unique: true, Size: 32},
+		{Name: "version", Type: field.TypeString, Size: 32},
+		{Name: "screen", Type: field.TypeEnum, Enums: []string{"sh1106", "ssd1306"}, Default: "sh1106"},
 		{Name: "url", Type: field.TypeString, Size: 2048},
 		{Name: "sha256", Type: field.TypeString, Size: 64},
 		{Name: "size", Type: field.TypeInt64},
@@ -166,6 +168,13 @@ var (
 		Name:       "firmware_releases",
 		Columns:    FirmwareReleasesColumns,
 		PrimaryKey: []*schema.Column{FirmwareReleasesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "firmwarerelease_version_screen",
+				Unique:  true,
+				Columns: []*schema.Column{FirmwareReleasesColumns[1], FirmwareReleasesColumns[2]},
+			},
+		},
 	}
 	// LocationLogsColumns holds the columns for the "location_logs" table.
 	LocationLogsColumns = []*schema.Column{

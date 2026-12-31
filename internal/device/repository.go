@@ -47,6 +47,8 @@ type Repository interface {
 	UpdateKey(ctx context.Context, ownerID string, id uuid.UUID, keyHash string) (*ent.Device, error)
 	// SetFirmwareVersion records the firmware version a device reported.
 	SetFirmwareVersion(ctx context.Context, id uuid.UUID, version string) error
+	// SetScreen records the screen controller a device reported.
+	SetScreen(ctx context.Context, id uuid.UUID, screen string) error
 	Delete(ctx context.Context, ownerID string, id uuid.UUID) error
 }
 
@@ -117,6 +119,10 @@ func (r *entRepository) UpdateKey(ctx context.Context, ownerID string, id uuid.U
 
 func (r *entRepository) SetFirmwareVersion(ctx context.Context, id uuid.UUID, version string) error {
 	return r.client.Device.UpdateOneID(id).SetFirmwareVersion(version).Exec(ctx)
+}
+
+func (r *entRepository) SetScreen(ctx context.Context, id uuid.UUID, screen string) error {
+	return r.client.Device.UpdateOneID(id).SetScreen(entdevice.Screen(screen)).Exec(ctx)
 }
 
 func (r *entRepository) Delete(ctx context.Context, ownerID string, id uuid.UUID) error {

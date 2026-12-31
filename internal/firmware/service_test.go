@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/ent"
+	"go-aiq-backend/internal/platform/ent/device"
+	"go-aiq-backend/internal/platform/ent/firmwarerelease"
 	"go-aiq-backend/internal/platform/ent/otajob"
 	ownerpkg "go-aiq-backend/internal/platform/owner"
 )
@@ -26,11 +28,11 @@ type repoStub struct {
 
 func (r *repoStub) CreateRelease(_ context.Context, req NewRelease) (*ent.FirmwareRelease, error) {
 	for _, existing := range r.releases {
-		if existing.Version == req.Version {
+		if existing.Version == req.Version && string(existing.Screen) == req.Screen {
 			return nil, ErrReleaseExists
 		}
 	}
-	release := &ent.FirmwareRelease{ID: uuid.New(), Version: req.Version, URL: req.URL, Sha256: req.SHA256, Size: req.Size}
+	release := &ent.FirmwareRelease{ID: uuid.New(), Version: req.Version, Screen: firmwarerelease.Screen(req.Screen), URL: req.URL, Sha256: req.SHA256, Size: req.Size}
 	r.releases = append(r.releases, release)
 	return release, nil
 }
@@ -77,6 +79,7 @@ func (r *repoStub) CreateJob(ctx context.Context, deviceID, releaseID uuid.UUID,
 	release, _ := r.GetRelease(ctx, releaseID)
 	job := &ent.OtaJob{ID: uuid.New(), DeviceID: deviceID, ReleaseID: releaseID, Status: otajob.StatusApproved, ApprovedBy: approvedBy, ApprovedAt: time.Now()}
 	job.Edges.Release = release
+	job.Edges.Device = r.device
 	r.jobs = append(r.jobs, job)
 	r.created++
 	return job, nil
@@ -129,7 +132,12 @@ func fixture(version string) (*repoStub, *Service) {
 
 func publish(t *testing.T, s *Service, version string) *Release {
 	t.Helper()
-	release, err := s.Publish(context.Background(), PublishReleaseRequest{Version: version, URL: "https://x/fw.bin", SHA256: "ab", Size: 1000})
+	return publishFor(t, s, version, "")
+}
+
+func publishFor(t *testing.T, s *Service, version, screen string) *Release {
+	t.Helper()
+	release, err := s.Publish(context.Background(), PublishReleaseRequest{Version: version, Screen: screen, URL: "https://x/fw.bin", SHA256: "ab", Size: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,6 +217,62 @@ func TestApproveRules(t *testing.T) {
 	}
 	if _, err := s.Cancel(ctx, "user_1", repo.device.ID); !errors.Is(err, ErrNothingToCancel) {
 		t.Fatalf("cancel while downloading: %v", err)
+	}
+}
+
+func TestUpdatesMatchTheScreen(t *testing.T) {
+	ctx := context.Background()
+	repo, s := fixture("0.1.0")
+	sh := publish(t, s, "0.2.0") // no screen given: sh1106
+	ssd := publishFor(t, s, "0.2.0", "ssd1306")
+	publishFor(t, s, "0.3.0", "ssd1306")
+	if sh.Screen != "sh1106" || ssd.Screen != "ssd1306" {
+		t.Fatalf("screens = %q, %q", sh.Screen, ssd.Screen)
+	}
+	if _, err := s.Publish(ctx, PublishReleaseRequest{Version: "0.2.0", Screen: "ssd1306", Size: 1}); !errors.Is(err, ErrReleaseExists) {
+		t.Fatalf("duplicate version and screen: %v", err)
+	}
+
+	sh1106, ssd1306 := device.ScreenSh1106, device.ScreenSsd1306
+	for _, tc := range []struct {
+		screen *device.Screen
+		want   string
+	}{{nil, "0.2.0"}, {&sh1106, "0.2.0"}, {&ssd1306, "0.3.0"}} {
+		repo.device.Screen = tc.screen
+		state, err := s.DeviceOta(ctx, "user_1", repo.device.ID)
+		if err != nil || state.Available == nil || state.Available.Version != tc.want {
+			t.Fatalf("screen %v: available = %+v, err = %v", tc.screen, state.Available, err)
+		}
+		summaries, err := s.SummarizeOta(ctx, []*ent.Device{repo.device})
+		if err != nil || summaries[repo.device.ID].Version != tc.want {
+			t.Fatalf("screen %v: summary = %+v, err = %v", tc.screen, summaries, err)
+		}
+	}
+
+	// The wrong image can't be approved, whether or not a screen was reported.
+	if _, err := s.Approve(ctx, "user_1", repo.device.ID, sh.ID); !errors.Is(err, ErrScreenMismatch) {
+		t.Fatalf("sh1106 image on ssd1306: %v", err)
+	}
+	repo.device.Screen = nil
+	if _, err := s.Approve(ctx, "user_1", repo.device.ID, ssd.ID); !errors.Is(err, ErrScreenMismatch) {
+		t.Fatalf("ssd1306 image, screen not reported: %v", err)
+	}
+
+	// Reporting another screen after the approval withholds the job, but one
+	// the device already started is still returned so it can finish.
+	if _, err := s.Approve(ctx, "user_1", repo.device.ID, sh.ID); err != nil {
+		t.Fatal(err)
+	}
+	if job, err := s.DeviceCheck(ctx, repo.device.ID); err != nil || job == nil {
+		t.Fatalf("matching job: %+v %v", job, err)
+	}
+	repo.device.Screen = &ssd1306
+	if job, err := s.DeviceCheck(ctx, repo.device.ID); err != nil || job != nil {
+		t.Fatalf("mismatched job must be withheld: %+v %v", job, err)
+	}
+	repo.jobs[0].Status = otajob.StatusInstalling
+	if job, err := s.DeviceCheck(ctx, repo.device.ID); err != nil || job == nil {
+		t.Fatalf("started job: %+v %v", job, err)
 	}
 }
 

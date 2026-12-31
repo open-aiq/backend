@@ -1,4 +1,4 @@
-h1:QAgH+KQO8lite6nSOWJ+aVTuEqy5QC24tO/jrnq5TMU=
+h1:QMk2ZTMEkkYLPB6qh0jzIinJzDcoro9o/GfPum4prc8=
 20260906020932_init.sql h1:v9kvK4dWra+xnznbZsHG6l5FEwQkpyNn7m5RHJfAVuo=
 20260906220633_add_public_location_consent.sql h1:9Sp3FnuLM70sWdK+Kt48IW0jpvGPHBhzZyxFY0tjMYw=
 20260915152825_cascade_device_readings.sql h1:nIgX+/VFzEGX6eFIXC+QKp+GMGPshUuJ0ib3yRC2muk=
@@ -8,3 +8,4 @@ h1:QAgH+KQO8lite6nSOWJ+aVTuEqy5QC24tO/jrnq5TMU=
 20261130120000_ota_job_one_active.sql h1:hA51prmXu9vppoRFpnoUXMHpAZbIWJCC+HMOq4wEBR4=
 20261230000659_location_logs.sql h1:G6QihJECF6rDSINny3md4705R/NzkAwUwB4KWhHr3QM=
 20261230001909_admin_and_push_tokens.sql h1:In1lbvOu5b4kBKLuaghTVY0/HC2LqUZyzGDRaD2BnHg=
+20261231183044_ota_screen_match.sql h1:6E5M3hsEEeY1n2Duf5nZEKvd9u+xlx5tfxVCJT3GD5o=

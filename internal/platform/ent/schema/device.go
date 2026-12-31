@@ -54,6 +54,11 @@ func (Device) Fields() []ent.Field {
 			Nillable().
 			MaxLen(32).
 			Comment("Firmware version last reported in the X-Firmware-Version header; null until the device reports one"),
+		field.Enum("screen").
+			Values("sh1106", "ssd1306").
+			Optional().
+			Nillable().
+			Comment("Screen controller last reported in the X-Screen header; null until the device reports one, and then treated as sh1106"),
 		field.String("device_key").
 			NotEmpty().
 			Sensitive().

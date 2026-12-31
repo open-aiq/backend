@@ -76,15 +76,15 @@ func init() {
 	// device.FirmwareVersionValidator is a validator for the "firmware_version" field. It is called by the builders before save.
 	device.FirmwareVersionValidator = deviceDescFirmwareVersion.Validators[0].(func(string) error)
 	// deviceDescDeviceKey is the schema descriptor for device_key field.
-	deviceDescDeviceKey := deviceFields[8].Descriptor()
+	deviceDescDeviceKey := deviceFields[9].Descriptor()
 	// device.DeviceKeyValidator is a validator for the "device_key" field. It is called by the builders before save.
 	device.DeviceKeyValidator = deviceDescDeviceKey.Validators[0].(func(string) error)
 	// deviceDescCreatedAt is the schema descriptor for created_at field.
-	deviceDescCreatedAt := deviceFields[9].Descriptor()
+	deviceDescCreatedAt := deviceFields[10].Descriptor()
 	// device.DefaultCreatedAt holds the default value on creation for the created_at field.
 	device.DefaultCreatedAt = deviceDescCreatedAt.Default.(func() time.Time)
 	// deviceDescUpdatedAt is the schema descriptor for updated_at field.
-	deviceDescUpdatedAt := deviceFields[10].Descriptor()
+	deviceDescUpdatedAt := deviceFields[11].Descriptor()
 	// device.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	device.DefaultUpdatedAt = deviceDescUpdatedAt.Default.(func() time.Time)
 	// device.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -236,7 +236,7 @@ func init() {
 		}
 	}()
 	// firmwarereleaseDescURL is the schema descriptor for url field.
-	firmwarereleaseDescURL := firmwarereleaseFields[2].Descriptor()
+	firmwarereleaseDescURL := firmwarereleaseFields[3].Descriptor()
 	// firmwarerelease.URLValidator is a validator for the "url" field. It is called by the builders before save.
 	firmwarerelease.URLValidator = func() func(string) error {
 		validators := firmwarereleaseDescURL.Validators
@@ -254,7 +254,7 @@ func init() {
 		}
 	}()
 	// firmwarereleaseDescSha256 is the schema descriptor for sha256 field.
-	firmwarereleaseDescSha256 := firmwarereleaseFields[3].Descriptor()
+	firmwarereleaseDescSha256 := firmwarereleaseFields[4].Descriptor()
 	// firmwarerelease.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
 	firmwarerelease.Sha256Validator = func() func(string) error {
 		validators := firmwarereleaseDescSha256.Validators
@@ -272,15 +272,15 @@ func init() {
 		}
 	}()
 	// firmwarereleaseDescSize is the schema descriptor for size field.
-	firmwarereleaseDescSize := firmwarereleaseFields[4].Descriptor()
+	firmwarereleaseDescSize := firmwarereleaseFields[5].Descriptor()
 	// firmwarerelease.SizeValidator is a validator for the "size" field. It is called by the builders before save.
 	firmwarerelease.SizeValidator = firmwarereleaseDescSize.Validators[0].(func(int64) error)
 	// firmwarereleaseDescNotes is the schema descriptor for notes field.
-	firmwarereleaseDescNotes := firmwarereleaseFields[5].Descriptor()
+	firmwarereleaseDescNotes := firmwarereleaseFields[6].Descriptor()
 	// firmwarerelease.DefaultNotes holds the default value on creation for the notes field.
 	firmwarerelease.DefaultNotes = firmwarereleaseDescNotes.Default.(string)
 	// firmwarereleaseDescCreatedAt is the schema descriptor for created_at field.
-	firmwarereleaseDescCreatedAt := firmwarereleaseFields[6].Descriptor()
+	firmwarereleaseDescCreatedAt := firmwarereleaseFields[7].Descriptor()
 	// firmwarerelease.DefaultCreatedAt holds the default value on creation for the created_at field.
 	firmwarerelease.DefaultCreatedAt = firmwarereleaseDescCreatedAt.Default.(func() time.Time)
 	// firmwarereleaseDescID is the schema descriptor for id field.

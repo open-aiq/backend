@@ -736,6 +736,7 @@ type DeviceMutation struct {
 	is_public            *bool
 	is_location_public   *bool
 	firmware_version     *string
+	screen               *device.Screen
 	device_key           *string
 	created_at           *time.Time
 	updated_at           *time.Time
@@ -1139,6 +1140,55 @@ func (m *DeviceMutation) ResetFirmwareVersion() {
 	delete(m.clearedFields, device.FieldFirmwareVersion)
 }
 
+// SetScreen sets the "screen" field.
+func (m *DeviceMutation) SetScreen(d device.Screen) {
+	m.screen = &d
+}
+
+// Screen returns the value of the "screen" field in the mutation.
+func (m *DeviceMutation) Screen() (r device.Screen, exists bool) {
+	v := m.screen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScreen returns the old "screen" field's value of the Device entity.
+// If the Device object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DeviceMutation) OldScreen(ctx context.Context) (v *device.Screen, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScreen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScreen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScreen: %w", err)
+	}
+	return oldValue.Screen, nil
+}
+
+// ClearScreen clears the value of the "screen" field.
+func (m *DeviceMutation) ClearScreen() {
+	m.screen = nil
+	m.clearedFields[device.FieldScreen] = struct{}{}
+}
+
+// ScreenCleared returns if the "screen" field was cleared in this mutation.
+func (m *DeviceMutation) ScreenCleared() bool {
+	_, ok := m.clearedFields[device.FieldScreen]
+	return ok
+}
+
+// ResetScreen resets all changes to the "screen" field.
+func (m *DeviceMutation) ResetScreen() {
+	m.screen = nil
+	delete(m.clearedFields, device.FieldScreen)
+}
+
 // SetDeviceKey sets the "device_key" field.
 func (m *DeviceMutation) SetDeviceKey(s string) {
 	m.device_key = &s
@@ -1497,7 +1547,7 @@ func (m *DeviceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *DeviceMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.device_id != nil {
 		fields = append(fields, device.FieldDeviceID)
 	}
@@ -1518,6 +1568,9 @@ func (m *DeviceMutation) Fields() []string {
 	}
 	if m.firmware_version != nil {
 		fields = append(fields, device.FieldFirmwareVersion)
+	}
+	if m.screen != nil {
+		fields = append(fields, device.FieldScreen)
 	}
 	if m.device_key != nil {
 		fields = append(fields, device.FieldDeviceKey)
@@ -1550,6 +1603,8 @@ func (m *DeviceMutation) Field(name string) (ent.Value, bool) {
 		return m.IsLocationPublic()
 	case device.FieldFirmwareVersion:
 		return m.FirmwareVersion()
+	case device.FieldScreen:
+		return m.Screen()
 	case device.FieldDeviceKey:
 		return m.DeviceKey()
 	case device.FieldCreatedAt:
@@ -1579,6 +1634,8 @@ func (m *DeviceMutation) OldField(ctx context.Context, name string) (ent.Value, 
 		return m.OldIsLocationPublic(ctx)
 	case device.FieldFirmwareVersion:
 		return m.OldFirmwareVersion(ctx)
+	case device.FieldScreen:
+		return m.OldScreen(ctx)
 	case device.FieldDeviceKey:
 		return m.OldDeviceKey(ctx)
 	case device.FieldCreatedAt:
@@ -1643,6 +1700,13 @@ func (m *DeviceMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFirmwareVersion(v)
 		return nil
+	case device.FieldScreen:
+		v, ok := value.(device.Screen)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScreen(v)
+		return nil
 	case device.FieldDeviceKey:
 		v, ok := value.(string)
 		if !ok {
@@ -1700,6 +1764,9 @@ func (m *DeviceMutation) ClearedFields() []string {
 	if m.FieldCleared(device.FieldFirmwareVersion) {
 		fields = append(fields, device.FieldFirmwareVersion)
 	}
+	if m.FieldCleared(device.FieldScreen) {
+		fields = append(fields, device.FieldScreen)
+	}
 	return fields
 }
 
@@ -1719,6 +1786,9 @@ func (m *DeviceMutation) ClearField(name string) error {
 		return nil
 	case device.FieldFirmwareVersion:
 		m.ClearFirmwareVersion()
+		return nil
+	case device.FieldScreen:
+		m.ClearScreen()
 		return nil
 	}
 	return fmt.Errorf("unknown Device nullable field %s", name)
@@ -1748,6 +1818,9 @@ func (m *DeviceMutation) ResetField(name string) error {
 		return nil
 	case device.FieldFirmwareVersion:
 		m.ResetFirmwareVersion()
+		return nil
+	case device.FieldScreen:
+		m.ResetScreen()
 		return nil
 	case device.FieldDeviceKey:
 		m.ResetDeviceKey()
@@ -4349,6 +4422,7 @@ type FirmwareReleaseMutation struct {
 	typ             string
 	id              *uuid.UUID
 	version         *string
+	screen          *firmwarerelease.Screen
 	url             *string
 	sha256          *string
 	size            *int64
@@ -4502,6 +4576,42 @@ func (m *FirmwareReleaseMutation) OldVersion(ctx context.Context) (v string, err
 // ResetVersion resets all changes to the "version" field.
 func (m *FirmwareReleaseMutation) ResetVersion() {
 	m.version = nil
+}
+
+// SetScreen sets the "screen" field.
+func (m *FirmwareReleaseMutation) SetScreen(f firmwarerelease.Screen) {
+	m.screen = &f
+}
+
+// Screen returns the value of the "screen" field in the mutation.
+func (m *FirmwareReleaseMutation) Screen() (r firmwarerelease.Screen, exists bool) {
+	v := m.screen
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScreen returns the old "screen" field's value of the FirmwareRelease entity.
+// If the FirmwareRelease object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FirmwareReleaseMutation) OldScreen(ctx context.Context) (v firmwarerelease.Screen, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScreen is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScreen requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScreen: %w", err)
+	}
+	return oldValue.Screen, nil
+}
+
+// ResetScreen resets all changes to the "screen" field.
+func (m *FirmwareReleaseMutation) ResetScreen() {
+	m.screen = nil
 }
 
 // SetURL sets the "url" field.
@@ -4792,9 +4902,12 @@ func (m *FirmwareReleaseMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *FirmwareReleaseMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.version != nil {
 		fields = append(fields, firmwarerelease.FieldVersion)
+	}
+	if m.screen != nil {
+		fields = append(fields, firmwarerelease.FieldScreen)
 	}
 	if m.url != nil {
 		fields = append(fields, firmwarerelease.FieldURL)
@@ -4821,6 +4934,8 @@ func (m *FirmwareReleaseMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case firmwarerelease.FieldVersion:
 		return m.Version()
+	case firmwarerelease.FieldScreen:
+		return m.Screen()
 	case firmwarerelease.FieldURL:
 		return m.URL()
 	case firmwarerelease.FieldSha256:
@@ -4842,6 +4957,8 @@ func (m *FirmwareReleaseMutation) OldField(ctx context.Context, name string) (en
 	switch name {
 	case firmwarerelease.FieldVersion:
 		return m.OldVersion(ctx)
+	case firmwarerelease.FieldScreen:
+		return m.OldScreen(ctx)
 	case firmwarerelease.FieldURL:
 		return m.OldURL(ctx)
 	case firmwarerelease.FieldSha256:
@@ -4867,6 +4984,13 @@ func (m *FirmwareReleaseMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetVersion(v)
+		return nil
+	case firmwarerelease.FieldScreen:
+		v, ok := value.(firmwarerelease.Screen)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScreen(v)
 		return nil
 	case firmwarerelease.FieldURL:
 		v, ok := value.(string)
@@ -4969,6 +5093,9 @@ func (m *FirmwareReleaseMutation) ResetField(name string) error {
 	switch name {
 	case firmwarerelease.FieldVersion:
 		m.ResetVersion()
+		return nil
+	case firmwarerelease.FieldScreen:
+		m.ResetScreen()
 		return nil
 	case firmwarerelease.FieldURL:
 		m.ResetURL()
