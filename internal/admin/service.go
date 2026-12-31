@@ -76,6 +76,7 @@ type Accounts interface {
 // Notifier tells a user about a change. Implemented by push.Service.
 type Notifier interface {
 	Prepare(ctx context.Context, userID string) func(push.Message)
+	Test(ctx context.Context, userID string, message push.Message) (*push.Delivery, error)
 }
 
 // Dependencies are the services the admin service builds on.
@@ -235,6 +236,19 @@ func (s *Service) UnsuspendUser(ctx context.Context, actorID, userID string) (*U
 	audit(ctx, actorID, "user.unsuspend", "target_user_id", userID)
 	notify(messageRestored)
 	return s.describeOne(ctx, who)
+}
+
+// TestNotification sends a user a test notification and reports how it went.
+func (s *Service) TestNotification(ctx context.Context, actorID, userID string) (*push.Delivery, error) {
+	if _, err := s.Users.Get(ctx, userID); err != nil {
+		return nil, fmt.Errorf("get user: %w", err)
+	}
+	delivery, err := s.Notifier.Test(ctx, userID, messageTest)
+	if err != nil {
+		return nil, fmt.Errorf("send test notification: %w", err)
+	}
+	audit(ctx, actorID, "user.test_notification", "target_user_id", userID)
+	return delivery, nil
 }
 
 // DeleteUser permanently deletes a user, their devices and the devices' data.

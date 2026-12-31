@@ -13,6 +13,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 	rg.DELETE(PathUser, h.DeleteUser)
 	rg.POST(PathUserSuspend, h.SuspendUser)
 	rg.POST(PathUserUnsuspend, h.UnsuspendUser)
+	rg.POST(PathUserTestNotification, h.TestNotification)
 
 	rg.GET(PathUserDevices, h.ListDevices)
 	rg.PATCH(PathUserDevice, h.UpdateDevice)

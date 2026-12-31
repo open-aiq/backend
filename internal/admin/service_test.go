@@ -201,6 +201,11 @@ func (n notifierStub) Prepare(_ context.Context, id string) func(push.Message) {
 	return func(m push.Message) { n.events = append(n.events, "send:"+m.Title) }
 }
 
+func (n notifierStub) Test(_ context.Context, id string, m push.Message) (*push.Delivery, error) {
+	n.events = append(n.events, "test:"+id+":"+m.Title)
+	return &push.Delivery{Enabled: true, Installs: 1, Accepted: 1}, nil
+}
+
 func (w *world) sent() []string {
 	var out []string
 	for _, e := range w.events {
@@ -470,5 +475,23 @@ func TestInviteIsUndoneWhenTheEmailFails(t *testing.T) {
 	}
 	if len(w.admins) != 1 {
 		t.Fatalf("the access was left behind: %+v", w.admins)
+	}
+}
+
+func TestTestNotificationNeedsARealUser(t *testing.T) {
+	w, s := newWorld()
+	if _, err := s.TestNotification(ctx, "user_boss", "user_gone"); !errors.Is(err, ErrUserNotFound) || len(w.events) != 0 {
+		t.Fatalf("err = %v, events = %v", err, w.events)
+	}
+	// Admins may test their own phone.
+	for _, id := range []string{"user_sam", "user_boss"} {
+		got, err := s.TestNotification(ctx, "user_boss", id)
+		if err != nil || got.Accepted != 1 {
+			t.Fatalf("%s: got %+v, err = %v", id, got, err)
+		}
+	}
+	want := []string{"test:user_sam:Test notification", "test:user_boss:Test notification"}
+	if !slices.Equal(w.events, want) {
+		t.Fatalf("events = %v", w.events)
 	}
 }

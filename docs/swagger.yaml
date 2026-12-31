@@ -115,6 +115,11 @@ definitions:
       data:
         $ref: '#/definitions/admin.Me'
     type: object
+  admin.TestNotificationResponse:
+    properties:
+      data:
+        $ref: '#/definitions/push.Delivery'
+    type: object
   admin.UpdateUserRequest:
     properties:
       first_name:
@@ -956,6 +961,22 @@ definitions:
       name:
         example: name
         type: string
+    type: object
+  push.Delivery:
+    properties:
+      accepted:
+        description: |-
+          Accepted is how many of them Firebase took the message for. The phone
+          may still not show it, e.g. while it's offline.
+        example: 1
+        type: integer
+      enabled:
+        description: Enabled is false when the server has no Firebase credentials.
+        type: boolean
+      installs:
+        description: Installs is how many app installs the user has registered.
+        example: 2
+        type: integer
     type: object
   push.RemoveTokenRequest:
     properties:
@@ -1904,6 +1925,48 @@ paths:
       security:
       - BearerAuth: []
       summary: Suspend a user
+      tags:
+      - Admin
+  /admin/users/{userId}/test-notification:
+    post:
+      description: Sends a fixed test message to the user's app installs now, and
+        says how many Firebase accepted it for.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.TestNotificationResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Send a user a test notification
       tags:
       - Admin
   /admin/users/{userId}/unsuspend:

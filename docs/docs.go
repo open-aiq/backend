@@ -1389,6 +1389,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/users/{userId}/test-notification": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sends a fixed test message to the user's app installs now, and says how many Firebase accepted it for.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Send a user a test notification",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User id (user_...)",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.TestNotificationResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/users/{userId}/unsuspend": {
             "post": {
                 "security": [
@@ -3657,6 +3721,14 @@ const docTemplate = `{
                 }
             }
         },
+        "admin.TestNotificationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/push.Delivery"
+                }
+            }
+        },
         "admin.UpdateUserRequest": {
             "type": "object",
             "properties": {
@@ -4836,6 +4908,25 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "name"
+                }
+            }
+        },
+        "push.Delivery": {
+            "type": "object",
+            "properties": {
+                "accepted": {
+                    "description": "Accepted is how many of them Firebase took the message for. The phone\nmay still not show it, e.g. while it's offline.",
+                    "type": "integer",
+                    "example": 1
+                },
+                "enabled": {
+                    "description": "Enabled is false when the server has no Firebase credentials.",
+                    "type": "boolean"
+                },
+                "installs": {
+                    "description": "Installs is how many app installs the user has registered.",
+                    "type": "integer",
+                    "example": 2
                 }
             }
         },
