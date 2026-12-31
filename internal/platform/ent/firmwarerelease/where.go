@@ -151,6 +151,26 @@ func VersionContainsFold(v string) predicate.FirmwareRelease {
 	return predicate.FirmwareRelease(sql.FieldContainsFold(FieldVersion, v))
 }
 
+// ScreenEQ applies the EQ predicate on the "screen" field.
+func ScreenEQ(v Screen) predicate.FirmwareRelease {
+	return predicate.FirmwareRelease(sql.FieldEQ(FieldScreen, v))
+}
+
+// ScreenNEQ applies the NEQ predicate on the "screen" field.
+func ScreenNEQ(v Screen) predicate.FirmwareRelease {
+	return predicate.FirmwareRelease(sql.FieldNEQ(FieldScreen, v))
+}
+
+// ScreenIn applies the In predicate on the "screen" field.
+func ScreenIn(vs ...Screen) predicate.FirmwareRelease {
+	return predicate.FirmwareRelease(sql.FieldIn(FieldScreen, vs...))
+}
+
+// ScreenNotIn applies the NotIn predicate on the "screen" field.
+func ScreenNotIn(vs ...Screen) predicate.FirmwareRelease {
+	return predicate.FirmwareRelease(sql.FieldNotIn(FieldScreen, vs...))
+}
+
 // URLEQ applies the EQ predicate on the "url" field.
 func URLEQ(v string) predicate.FirmwareRelease {
 	return predicate.FirmwareRelease(sql.FieldEQ(FieldURL, v))

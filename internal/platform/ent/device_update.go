@@ -130,6 +130,26 @@ func (_u *DeviceUpdate) ClearFirmwareVersion() *DeviceUpdate {
 	return _u
 }
 
+// SetScreen sets the "screen" field.
+func (_u *DeviceUpdate) SetScreen(v device.Screen) *DeviceUpdate {
+	_u.mutation.SetScreen(v)
+	return _u
+}
+
+// SetNillableScreen sets the "screen" field if the given value is not nil.
+func (_u *DeviceUpdate) SetNillableScreen(v *device.Screen) *DeviceUpdate {
+	if v != nil {
+		_u.SetScreen(*v)
+	}
+	return _u
+}
+
+// ClearScreen clears the value of the "screen" field.
+func (_u *DeviceUpdate) ClearScreen() *DeviceUpdate {
+	_u.mutation.ClearScreen()
+	return _u
+}
+
 // SetDeviceKey sets the "device_key" field.
 func (_u *DeviceUpdate) SetDeviceKey(v string) *DeviceUpdate {
 	_u.mutation.SetDeviceKey(v)
@@ -347,6 +367,11 @@ func (_u *DeviceUpdate) check() error {
 			return &ValidationError{Name: "firmware_version", err: fmt.Errorf(`ent: validator failed for field "Device.firmware_version": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Screen(); ok {
+		if err := device.ScreenValidator(v); err != nil {
+			return &ValidationError{Name: "screen", err: fmt.Errorf(`ent: validator failed for field "Device.screen": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.DeviceKey(); ok {
 		if err := device.DeviceKeyValidator(v); err != nil {
 			return &ValidationError{Name: "device_key", err: fmt.Errorf(`ent: validator failed for field "Device.device_key": %w`, err)}
@@ -396,6 +421,12 @@ func (_u *DeviceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.FirmwareVersionCleared() {
 		_spec.ClearField(device.FieldFirmwareVersion, field.TypeString)
+	}
+	if value, ok := _u.mutation.Screen(); ok {
+		_spec.SetField(device.FieldScreen, field.TypeEnum, value)
+	}
+	if _u.mutation.ScreenCleared() {
+		_spec.ClearField(device.FieldScreen, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.DeviceKey(); ok {
 		_spec.SetField(device.FieldDeviceKey, field.TypeString, value)
@@ -701,6 +732,26 @@ func (_u *DeviceUpdateOne) ClearFirmwareVersion() *DeviceUpdateOne {
 	return _u
 }
 
+// SetScreen sets the "screen" field.
+func (_u *DeviceUpdateOne) SetScreen(v device.Screen) *DeviceUpdateOne {
+	_u.mutation.SetScreen(v)
+	return _u
+}
+
+// SetNillableScreen sets the "screen" field if the given value is not nil.
+func (_u *DeviceUpdateOne) SetNillableScreen(v *device.Screen) *DeviceUpdateOne {
+	if v != nil {
+		_u.SetScreen(*v)
+	}
+	return _u
+}
+
+// ClearScreen clears the value of the "screen" field.
+func (_u *DeviceUpdateOne) ClearScreen() *DeviceUpdateOne {
+	_u.mutation.ClearScreen()
+	return _u
+}
+
 // SetDeviceKey sets the "device_key" field.
 func (_u *DeviceUpdateOne) SetDeviceKey(v string) *DeviceUpdateOne {
 	_u.mutation.SetDeviceKey(v)
@@ -931,6 +982,11 @@ func (_u *DeviceUpdateOne) check() error {
 			return &ValidationError{Name: "firmware_version", err: fmt.Errorf(`ent: validator failed for field "Device.firmware_version": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.Screen(); ok {
+		if err := device.ScreenValidator(v); err != nil {
+			return &ValidationError{Name: "screen", err: fmt.Errorf(`ent: validator failed for field "Device.screen": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.DeviceKey(); ok {
 		if err := device.DeviceKeyValidator(v); err != nil {
 			return &ValidationError{Name: "device_key", err: fmt.Errorf(`ent: validator failed for field "Device.device_key": %w`, err)}
@@ -997,6 +1053,12 @@ func (_u *DeviceUpdateOne) sqlSave(ctx context.Context) (_node *Device, err erro
 	}
 	if _u.mutation.FirmwareVersionCleared() {
 		_spec.ClearField(device.FieldFirmwareVersion, field.TypeString)
+	}
+	if value, ok := _u.mutation.Screen(); ok {
+		_spec.SetField(device.FieldScreen, field.TypeEnum, value)
+	}
+	if _u.mutation.ScreenCleared() {
+		_spec.ClearField(device.FieldScreen, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.DeviceKey(); ok {
 		_spec.SetField(device.FieldDeviceKey, field.TypeString, value)

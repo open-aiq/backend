@@ -7,6 +7,7 @@ const (
 	HeaderDeviceID        = "X-Device-ID"
 	HeaderDeviceKey       = "X-Device-Key"
 	HeaderFirmwareVersion = "X-Firmware-Version"
+	HeaderScreen          = "X-Screen"
 )
 
 // HeaderAuthorization carries the release publishing token

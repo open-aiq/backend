@@ -33,6 +33,8 @@ type Device struct {
 	IsLocationPublic bool `json:"is_location_public,omitempty"`
 	// Firmware version last reported in the X-Firmware-Version header; null until the device reports one
 	FirmwareVersion *string `json:"firmware_version,omitempty"`
+	// Screen controller last reported in the X-Screen header; null until the device reports one, and then treated as sh1106
+	Screen *device.Screen `json:"screen,omitempty"`
 	// Hex SHA-256 digest of the secret device key ("sk_<random>"); the raw key is shown once at creation/rotation and never stored
 	DeviceKey string `json:"-"`
 	// When the device was registered
@@ -103,7 +105,7 @@ func (*Device) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case device.FieldIsOutdoor, device.FieldIsPublic, device.FieldIsLocationPublic:
 			values[i] = new(sql.NullBool)
-		case device.FieldDeviceID, device.FieldName, device.FieldOwnerID, device.FieldFirmwareVersion, device.FieldDeviceKey:
+		case device.FieldDeviceID, device.FieldName, device.FieldOwnerID, device.FieldFirmwareVersion, device.FieldScreen, device.FieldDeviceKey:
 			values[i] = new(sql.NullString)
 		case device.FieldCreatedAt, device.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -173,6 +175,13 @@ func (_m *Device) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.FirmwareVersion = new(string)
 				*_m.FirmwareVersion = value.String
+			}
+		case device.FieldScreen:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field screen", values[i])
+			} else if value.Valid {
+				_m.Screen = new(device.Screen)
+				*_m.Screen = device.Screen(value.String)
 			}
 		case device.FieldDeviceKey:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -271,6 +280,11 @@ func (_m *Device) String() string {
 	if v := _m.FirmwareVersion; v != nil {
 		builder.WriteString("firmware_version=")
 		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.Screen; v != nil {
+		builder.WriteString("screen=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
 	builder.WriteString("device_key=<sensitive>")

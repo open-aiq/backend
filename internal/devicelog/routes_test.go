@@ -16,7 +16,7 @@ import (
 // headerAuthenticator maps each X-Device-ID to a stable internal id.
 type headerAuthenticator struct{ ids map[string]uuid.UUID }
 
-func (a headerAuthenticator) AuthenticateDevice(_ context.Context, deviceID, _, _ string) (uuid.UUID, bool, error) {
+func (a headerAuthenticator) AuthenticateDevice(_ context.Context, deviceID, _, _, _ string) (uuid.UUID, bool, error) {
 	if _, ok := a.ids[deviceID]; !ok {
 		a.ids[deviceID] = uuid.New()
 	}

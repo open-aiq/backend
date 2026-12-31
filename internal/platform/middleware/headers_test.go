@@ -8,6 +8,7 @@ func TestDeviceHeaderNames(t *testing.T) {
 		{HeaderDeviceID, "X-Device-ID"},
 		{HeaderDeviceKey, "X-Device-Key"},
 		{HeaderFirmwareVersion, "X-Firmware-Version"},
+		{HeaderScreen, "X-Screen"},
 	} {
 		if h.got != h.want {
 			t.Errorf("header = %q, want %q", h.got, h.want)

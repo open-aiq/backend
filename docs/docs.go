@@ -1654,6 +1654,12 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
+                        "in": "header"
+                    },
+                    {
                         "description": "Sensor reading",
                         "name": "request",
                         "in": "body",
@@ -1747,6 +1753,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Running firmware version",
                         "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
                         "in": "header"
                     },
                     {
@@ -1846,6 +1858,12 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
+                        "in": "header"
+                    },
+                    {
                         "description": "Log batch",
                         "name": "request",
                         "in": "body",
@@ -1937,6 +1955,12 @@ const docTemplate = `{
                         "description": "Running firmware version",
                         "name": "X-Firmware-Version",
                         "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -1999,6 +2023,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Running firmware version",
                         "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
                         "in": "header"
                     },
                     {
@@ -2694,7 +2724,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the running firmware version, the newest newer release (if any) and the latest update job.",
+                "description": "Returns the running firmware version, the newest newer release for the device's screen (if any) and the latest update job.",
                 "produces": [
                     "application/json"
                 ],
@@ -2969,7 +2999,7 @@ const docTemplate = `{
         },
         "/firmware/releases": {
             "post": {
-                "description": "Registers an OTA image hosted at an HTTPS URL. Nothing calls it automatically: after a device release, register the image by hand with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.",
+                "description": "Registers an OTA image hosted at an HTTPS URL. Each version has one image per screen. A device release registers both with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the one that matches their monitor's screen.",
                 "consumes": [
                     "application/json"
                 ],
@@ -4548,7 +4578,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "available": {
-                    "description": "Available is the newest release newer than CurrentVersion, if any.",
+                    "description": "Available is the newest release for the device's screen that is newer\nthan CurrentVersion, if any.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/firmware.Release"
@@ -4640,6 +4670,15 @@ const docTemplate = `{
                     "maxLength": 4000,
                     "example": "Adds secure BLE pairing."
                 },
+                "screen": {
+                    "description": "Screen is the screen controller the image is built for; sh1106 when omitted.",
+                    "type": "string",
+                    "enum": [
+                        "sh1106",
+                        "ssd1306"
+                    ],
+                    "example": "sh1106"
+                },
                 "sha256": {
                     "type": "string",
                     "example": "53ff9481b8ea2e8ec2c9533432c1e66df99c68a0a9e3079dc455547b13d39346"
@@ -4671,6 +4710,14 @@ const docTemplate = `{
                 },
                 "notes": {
                     "type": "string"
+                },
+                "screen": {
+                    "type": "string",
+                    "enum": [
+                        "sh1106",
+                        "ssd1306"
+                    ],
+                    "example": "sh1106"
                 },
                 "sha256": {
                     "type": "string"

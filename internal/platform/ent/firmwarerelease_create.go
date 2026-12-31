@@ -28,6 +28,20 @@ func (_c *FirmwareReleaseCreate) SetVersion(v string) *FirmwareReleaseCreate {
 	return _c
 }
 
+// SetScreen sets the "screen" field.
+func (_c *FirmwareReleaseCreate) SetScreen(v firmwarerelease.Screen) *FirmwareReleaseCreate {
+	_c.mutation.SetScreen(v)
+	return _c
+}
+
+// SetNillableScreen sets the "screen" field if the given value is not nil.
+func (_c *FirmwareReleaseCreate) SetNillableScreen(v *firmwarerelease.Screen) *FirmwareReleaseCreate {
+	if v != nil {
+		_c.SetScreen(*v)
+	}
+	return _c
+}
+
 // SetURL sets the "url" field.
 func (_c *FirmwareReleaseCreate) SetURL(v string) *FirmwareReleaseCreate {
 	_c.mutation.SetURL(v)
@@ -138,6 +152,10 @@ func (_c *FirmwareReleaseCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *FirmwareReleaseCreate) defaults() {
+	if _, ok := _c.mutation.Screen(); !ok {
+		v := firmwarerelease.DefaultScreen
+		_c.mutation.SetScreen(v)
+	}
 	if _, ok := _c.mutation.Notes(); !ok {
 		v := firmwarerelease.DefaultNotes
 		_c.mutation.SetNotes(v)
@@ -160,6 +178,14 @@ func (_c *FirmwareReleaseCreate) check() error {
 	if v, ok := _c.mutation.Version(); ok {
 		if err := firmwarerelease.VersionValidator(v); err != nil {
 			return &ValidationError{Name: "version", err: fmt.Errorf(`ent: validator failed for field "FirmwareRelease.version": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Screen(); !ok {
+		return &ValidationError{Name: "screen", err: errors.New(`ent: missing required field "FirmwareRelease.screen"`)}
+	}
+	if v, ok := _c.mutation.Screen(); ok {
+		if err := firmwarerelease.ScreenValidator(v); err != nil {
+			return &ValidationError{Name: "screen", err: fmt.Errorf(`ent: validator failed for field "FirmwareRelease.screen": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.URL(); !ok {
@@ -230,6 +256,10 @@ func (_c *FirmwareReleaseCreate) createSpec() (*FirmwareRelease, *sqlgraph.Creat
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(firmwarerelease.FieldVersion, field.TypeString, value)
 		_node.Version = value
+	}
+	if value, ok := _c.mutation.Screen(); ok {
+		_spec.SetField(firmwarerelease.FieldScreen, field.TypeEnum, value)
+		_node.Screen = value
 	}
 	if value, ok := _c.mutation.URL(); ok {
 		_spec.SetField(firmwarerelease.FieldURL, field.TypeString, value)

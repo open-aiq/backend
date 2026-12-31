@@ -13,16 +13,19 @@ const MaxImageSize int64 = 0x1F0000
 // PublishReleaseRequest registers a firmware image attached to a device release.
 type PublishReleaseRequest struct {
 	Version string `json:"version" mod:"trim" validate:"required,max=32" example:"0.2.0"`
-	URL     string `json:"url" mod:"trim" validate:"required,url,startswith=https://,max=2048" example:"https://github.com/open-aiq/device/releases/download/v0.2.0/airmonitor-v0.2.0-sh1106-ota.bin"`
-	SHA256  string `json:"sha256" mod:"trim,lcase" validate:"required,len=64,hexadecimal" example:"53ff9481b8ea2e8ec2c9533432c1e66df99c68a0a9e3079dc455547b13d39346"`
-	Size    int64  `json:"size" validate:"required,gt=0" example:"1600800"`
-	Notes   string `json:"notes" mod:"trim" validate:"max=4000" example:"Adds secure BLE pairing."`
+	// Screen is the screen controller the image is built for; sh1106 when omitted.
+	Screen string `json:"screen" mod:"trim,lcase" validate:"omitempty,oneof=sh1106 ssd1306" example:"sh1106" enums:"sh1106,ssd1306"`
+	URL    string `json:"url" mod:"trim" validate:"required,url,startswith=https://,max=2048" example:"https://github.com/open-aiq/device/releases/download/v0.2.0/airmonitor-v0.2.0-sh1106-ota.bin"`
+	SHA256 string `json:"sha256" mod:"trim,lcase" validate:"required,len=64,hexadecimal" example:"53ff9481b8ea2e8ec2c9533432c1e66df99c68a0a9e3079dc455547b13d39346"`
+	Size   int64  `json:"size" validate:"required,gt=0" example:"1600800"`
+	Notes  string `json:"notes" mod:"trim" validate:"max=4000" example:"Adds secure BLE pairing."`
 }
 
 // Release is a published firmware image.
 type Release struct {
 	ID        uuid.UUID `json:"id"`
 	Version   string    `json:"version" example:"0.2.0"`
+	Screen    string    `json:"screen" example:"sh1106" enums:"sh1106,ssd1306"`
 	URL       string    `json:"url"`
 	SHA256    string    `json:"sha256"`
 	Size      int64     `json:"size" example:"1600800"`
@@ -47,7 +50,8 @@ type DeviceOta struct {
 	// CurrentVersion is the firmware the device last reported; null until its
 	// first upload.
 	CurrentVersion *string `json:"current_version" example:"0.1.0"`
-	// Available is the newest release newer than CurrentVersion, if any.
+	// Available is the newest release for the device's screen that is newer
+	// than CurrentVersion, if any.
 	Available *Release `json:"available"`
 	// Job is the most recent update job of the device, if any.
 	Job *Job `json:"job"`

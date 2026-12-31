@@ -107,6 +107,20 @@ func (_c *DeviceCreate) SetNillableFirmwareVersion(v *string) *DeviceCreate {
 	return _c
 }
 
+// SetScreen sets the "screen" field.
+func (_c *DeviceCreate) SetScreen(v device.Screen) *DeviceCreate {
+	_c.mutation.SetScreen(v)
+	return _c
+}
+
+// SetNillableScreen sets the "screen" field if the given value is not nil.
+func (_c *DeviceCreate) SetNillableScreen(v *device.Screen) *DeviceCreate {
+	if v != nil {
+		_c.SetScreen(*v)
+	}
+	return _c
+}
+
 // SetDeviceKey sets the "device_key" field.
 func (_c *DeviceCreate) SetDeviceKey(v string) *DeviceCreate {
 	_c.mutation.SetDeviceKey(v)
@@ -308,6 +322,11 @@ func (_c *DeviceCreate) check() error {
 			return &ValidationError{Name: "firmware_version", err: fmt.Errorf(`ent: validator failed for field "Device.firmware_version": %w`, err)}
 		}
 	}
+	if v, ok := _c.mutation.Screen(); ok {
+		if err := device.ScreenValidator(v); err != nil {
+			return &ValidationError{Name: "screen", err: fmt.Errorf(`ent: validator failed for field "Device.screen": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.DeviceKey(); !ok {
 		return &ValidationError{Name: "device_key", err: errors.New(`ent: missing required field "Device.device_key"`)}
 	}
@@ -384,6 +403,10 @@ func (_c *DeviceCreate) createSpec() (*Device, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FirmwareVersion(); ok {
 		_spec.SetField(device.FieldFirmwareVersion, field.TypeString, value)
 		_node.FirmwareVersion = &value
+	}
+	if value, ok := _c.mutation.Screen(); ok {
+		_spec.SetField(device.FieldScreen, field.TypeEnum, value)
+		_node.Screen = &value
 	}
 	if value, ok := _c.mutation.DeviceKey(); ok {
 		_spec.SetField(device.FieldDeviceKey, field.TypeString, value)
