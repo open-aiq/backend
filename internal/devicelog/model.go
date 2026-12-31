@@ -38,17 +38,32 @@ type Log struct {
 	CreatedAt time.Time  `json:"created_at"`
 }
 
-// ListQuery filters a device's logs. Level is the minimum level returned.
+// ListQuery filters a device's logs. Level is the minimum level returned; Only
+// is the one level returned, and wins over Level. Tag is the one tag returned.
 type ListQuery struct {
 	Level  string `form:"level" validate:"omitempty,oneof=debug info warn error"`
+	Only   string `form:"only" validate:"omitempty,oneof=debug info warn error"`
+	Tag    string `form:"tag" validate:"max=32"`
 	Limit  int    `form:"limit" validate:"omitempty,gte=1,lte=200"`
 	Before int64  `form:"before" validate:"omitempty,gt=0"`
+}
+
+// Filters are the values a device's logs can be filtered by.
+type Filters struct {
+	// Levels are least severe first.
+	Levels []string `json:"levels" example:"info,warn"`
+	// Tags are in alphabetical order.
+	Tags []string `json:"tags" example:"boot,wifi"`
 }
 
 // Response types for swagger documentation.
 
 type UploadResponse struct {
 	Data UploadResult `json:"data"`
+}
+
+type FiltersResponse struct {
+	Data Filters `json:"data"`
 }
 
 type ListResponse struct {

@@ -17,6 +17,7 @@ import (
 
 	"go-aiq-backend/docs"
 	"go-aiq-backend/internal/account"
+	"go-aiq-backend/internal/admin"
 	"go-aiq-backend/internal/airquality"
 	"go-aiq-backend/internal/device"
 	"go-aiq-backend/internal/devicelocation"
@@ -27,6 +28,7 @@ import (
 	"go-aiq-backend/internal/platform/database"
 	"go-aiq-backend/internal/platform/middleware"
 	"go-aiq-backend/internal/platform/problem"
+	"go-aiq-backend/internal/push"
 	"go-aiq-backend/internal/server"
 	versionapi "go-aiq-backend/internal/version"
 )
@@ -85,7 +87,8 @@ func main() {
 	defer client.Close()
 
 	// Wire up the air quality domain (aggregated reads over device readings).
-	airQualityHandler := airquality.NewHandler(airquality.NewService(airquality.NewEntRepository(client)))
+	airQualityService := airquality.NewService(airquality.NewEntRepository(client))
+	airQualityHandler := airquality.NewHandler(airQualityService)
 
 	// Wire up firmware releases and owner-approved OTA updates. The firmware
 	// service also supplies the "ota" badge state in device listings.
@@ -102,11 +105,24 @@ func main() {
 	readingHandler := devicereading.NewHandler(devicereading.NewService(devicereading.NewEntRepository(client)))
 
 	// Wire up the location log: where each device is and has been.
-	locationHandler := devicelocation.NewHandler(devicelocation.NewService(devicelocation.NewEntRepository(client)))
+	locationService := devicelocation.NewService(devicelocation.NewEntRepository(client))
+	locationHandler := devicelocation.NewHandler(locationService)
 
 	// Wire up account deletion: it removes the user's devices (their readings,
 	// logs and OTA jobs cascade), then the Clerk user.
-	accountHandler := account.NewHandler(account.NewService(account.NewEntRepository(client), account.ClerkUsers{}))
+	accountService := account.NewService(account.NewEntRepository(client), account.ClerkUsers{})
+	accountHandler := account.NewHandler(accountService)
+
+	// Wire up push notifications. Without Firebase credentials the server
+	// still stores tokens, but sends nothing.
+	var pushSender push.Sender
+	if cfg.FirebaseServiceAccount == "" {
+		logger.Warn("push notifications are off: FIREBASE_SERVICE_ACCOUNT is not set")
+	} else if pushSender, err = push.NewFCM(cfg.FirebaseServiceAccount); err != nil {
+		logger.Error("failed to set up push notifications", "error", err)
+		os.Exit(1)
+	}
+	pushService := push.NewService(push.NewEntRepository(client), pushSender)
 
 	// Wire up device log ingestion and its retention job.
 	logService := devicelog.NewService(devicelog.NewEntRepository(client))
@@ -116,6 +132,22 @@ func main() {
 	go logService.RunRetention(retentionCtx, 6*time.Hour, func(err error) {
 		logger.Error("device log retention failed", "error", err)
 	})
+
+	// Wire up the admin panel. It reuses the domains above, acting as the user
+	// an admin is looking at.
+	adminService := admin.NewService(admin.NewEntRepository(client), admin.Dependencies{
+		Users:     admin.ClerkUsers{},
+		Locations: locationService,
+		Devices:   deviceService,
+		Readings:  airQualityService,
+		Logs:      logService,
+		Accounts:  accountService,
+		Notifier:  pushService,
+	})
+	if err := adminService.Seed(context.Background(), cfg.AdminSeedEmail); err != nil {
+		logger.Error("failed to seed the first admin", "error", err)
+		os.Exit(1)
+	}
 
 	// Serve Swagger with a relative host so "Try it out" targets whatever
 	// origin served the docs (localhost in dev, the real domain in prod, or
@@ -165,8 +197,11 @@ func main() {
 		Locations:  locationHandler,
 		Readings:   readingHandler,
 		Account:    accountHandler,
+		Push:       push.NewHandler(pushService),
+		Admin:      admin.NewHandler(adminService),
 	}, server.Guards{
 		SignedIn: middleware.ClerkAuth(cfg.ClerkAuthorizedParties, cfg.ClerkAllowNativeClients),
+		Admin:    middleware.RequireAdmin(adminService),
 		Public: middleware.RateLimit(
 			middleware.NewRateLimiter(publicRequestsPerWindow, publicRateWindow), middleware.ClientIPKey,
 		),

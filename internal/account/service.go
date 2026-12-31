@@ -31,6 +31,9 @@ func (s *Service) Delete(ctx context.Context, userID string) error {
 	if _, err := s.repo.DeleteOwnedDevices(ctx, userID); err != nil {
 		return fmt.Errorf("delete owned devices: %w", err)
 	}
+	if err := s.repo.DeleteUserRecords(ctx, userID); err != nil {
+		return fmt.Errorf("delete user records: %w", err)
+	}
 	if err := s.users.Delete(ctx, userID); err != nil {
 		return fmt.Errorf("delete user: %w", err)
 	}

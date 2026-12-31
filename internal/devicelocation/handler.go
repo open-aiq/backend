@@ -106,7 +106,7 @@ func (h *Handler) Add(c *gin.Context) {
 // List godoc
 //
 // @Summary List a device's locations
-// @Description Returns the device's 50 latest locations, newest taken first, so the first one is current. Only the owner can see them, and addresses appear nowhere else.
+// @Description Returns the device's 50 latest locations, newest taken first, so the first one is current.
 // @Tags Devices
 // @Produce json
 //

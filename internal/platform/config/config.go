@@ -35,7 +35,12 @@ type Config struct {
 	// FirmwarePublishToken authorizes POST /firmware/releases, which is called
 	// by hand to register the image after a device release.
 	FirmwarePublishToken string `env:"FIRMWARE_PUBLISH_TOKEN,required" mod:"trim" validate:"required,min=32"`
-	DB                   DBConfig
+	// AdminSeedEmail becomes the first admin while there are none. Optional.
+	AdminSeedEmail string `env:"ADMIN_SEED_EMAIL" mod:"trim,lcase" validate:"omitempty,email"`
+	// FirebaseServiceAccount is the JSON key push notifications are sent with.
+	// Optional: without it, tokens are stored but nothing is sent.
+	FirebaseServiceAccount string `env:"FIREBASE_SERVICE_ACCOUNT" mod:"trim"`
+	DB                     DBConfig
 }
 
 type DBConfig struct {

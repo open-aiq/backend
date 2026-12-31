@@ -24,6 +24,12 @@ var (
 		Status:      http.StatusForbidden,
 		Description: "This action is only available in the Open AIQ mobile app.",
 	}
+	AdminOnly = Kind{
+		Slug:        "admin-required",
+		Title:       "Admin access required",
+		Status:      http.StatusForbidden,
+		Description: "This action is only available to Open AIQ admins.",
+	}
 	NotFound = Kind{
 		Slug:        "not-found",
 		Title:       "Resource not found",
@@ -86,6 +92,7 @@ func Catalog() []Kind {
 		MalformedRequest,
 		Unauthorized,
 		MobileOnly,
+		AdminOnly,
 		NotFound,
 		MethodNotAllowed,
 		NoReadings,

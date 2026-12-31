@@ -1,5 +1,164 @@
 basePath: /api/v1
 definitions:
+  admin.Admin:
+    properties:
+      created_at:
+        type: string
+      email:
+        example: sam@example.com
+        type: string
+      id:
+        type: string
+      invited_by:
+        description: InvitedBy is the inviting admin's email; null for the first admin.
+        example: alex@example.com
+        type: string
+      joined_at:
+        type: string
+      user_id:
+        description: UserID is null until the admin first uses their access.
+        example: user_2abc
+        type: string
+    type: object
+  admin.AdminResponse:
+    properties:
+      data:
+        $ref: '#/definitions/admin.Admin'
+    type: object
+  admin.Device:
+    properties:
+      created_at:
+        type: string
+      device_id:
+        example: dev_9f1c8a3b4d2e4f0a5b6c7d8e9f001122
+        type: string
+      firmware_version:
+        example: 0.1.0
+        type: string
+      id:
+        type: string
+      is_outdoor:
+        example: false
+        type: boolean
+      is_public:
+        example: false
+        type: boolean
+      name:
+        example: Living Room Sensor
+        type: string
+      owner:
+        allOf:
+        - $ref: '#/definitions/admin.DeviceOwner'
+        description: Owner is null for devices from before accounts existed.
+    type: object
+  admin.DeviceOwner:
+    properties:
+      email:
+        example: sam@example.com
+        type: string
+      first_name:
+        example: Sam
+        type: string
+      id:
+        example: user_2abc
+        type: string
+      last_name:
+        example: Lee
+        type: string
+    type: object
+  admin.InviteAdminRequest:
+    properties:
+      email:
+        example: sam@example.com
+        maxLength: 320
+        type: string
+    required:
+    - email
+    type: object
+  admin.ListAdminsResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/admin.Admin'
+        type: array
+    type: object
+  admin.ListDevicesResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/admin.Device'
+        type: array
+      total:
+        description: Total counts every match, not only this page.
+        example: 42
+        type: integer
+    type: object
+  admin.ListUsersResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/admin.User'
+        type: array
+      total:
+        description: Total counts every match, not only this page.
+        example: 42
+        type: integer
+    type: object
+  admin.Me:
+    properties:
+      user_id:
+        example: user_2abc
+        type: string
+    type: object
+  admin.MeResponse:
+    properties:
+      data:
+        $ref: '#/definitions/admin.Me'
+    type: object
+  admin.UpdateUserRequest:
+    properties:
+      first_name:
+        example: Sam
+        maxLength: 100
+        type: string
+      last_name:
+        example: Lee
+        maxLength: 100
+        type: string
+    type: object
+  admin.User:
+    properties:
+      created_at:
+        type: string
+      email:
+        example: sam@example.com
+        type: string
+      first_name:
+        example: Sam
+        type: string
+      id:
+        example: user_2abc
+        type: string
+      image_url:
+        type: string
+      is_admin:
+        type: boolean
+      last_active_at:
+        type: string
+      last_name:
+        example: Lee
+        type: string
+      monitor_count:
+        example: 2
+        type: integer
+      suspended:
+        type: boolean
+    type: object
+  admin.UserResponse:
+    properties:
+      data:
+        $ref: '#/definitions/admin.User'
+    type: object
   airquality.AirQuality:
     properties:
       aqi:
@@ -417,6 +576,30 @@ definitions:
     - message
     - uptime_ms
     type: object
+  devicelog.Filters:
+    properties:
+      levels:
+        description: Levels are least severe first.
+        example:
+        - info
+        - warn
+        items:
+          type: string
+        type: array
+      tags:
+        description: Tags are in alphabetical order.
+        example:
+        - boot
+        - wifi
+        items:
+          type: string
+        type: array
+    type: object
+  devicelog.FiltersResponse:
+    properties:
+      data:
+        $ref: '#/definitions/devicelog.Filters'
+    type: object
   devicelog.ListResponse:
     properties:
       data:
@@ -759,6 +942,31 @@ definitions:
         example: name
         type: string
     type: object
+  push.RemoveTokenRequest:
+    properties:
+      token:
+        example: cQ7xK2mPT0uE9vB4nLr8Ys
+        maxLength: 4096
+        type: string
+    required:
+    - token
+    type: object
+  push.SaveTokenRequest:
+    properties:
+      platform:
+        enum:
+        - ios
+        - android
+        example: ios
+        type: string
+      token:
+        example: cQ7xK2mPT0uE9vB4nLr8Ys
+        maxLength: 4096
+        type: string
+    required:
+    - platform
+    - token
+    type: object
   version.Info:
     properties:
       version:
@@ -808,6 +1016,922 @@ paths:
       summary: Delete your account
       tags:
       - Account
+  /admin/admins:
+    get:
+      description: Returns every admin and open invitation, oldest first.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.ListAdminsResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List admins
+      tags:
+      - Admin
+    post:
+      consumes:
+      - application/json
+      description: Gives an email admin access. Someone without an account gets a
+        sign-up email; an existing user has access on their next visit.
+      parameters:
+      - description: Who to invite
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/admin.InviteAdminRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/admin.AdminResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Invite an admin
+      tags:
+      - Admin
+  /admin/admins/{id}:
+    delete:
+      description: Takes admin access or an open invitation away. The person keeps
+        their account. The last admin can't be removed (409).
+      parameters:
+      - description: Admin id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Remove an admin
+      tags:
+      - Admin
+  /admin/devices:
+    get:
+      description: Searches the names and device ids of all accounts' devices, newest
+        first, and names each owner.
+      parameters:
+      - description: Name or device id to look for
+        in: query
+        name: query
+        type: string
+      - description: Only devices with this visibility
+        enum:
+        - public
+        - private
+        in: query
+        name: visibility
+        type: string
+      - description: Page size (1-100, default 25)
+        in: query
+        name: limit
+        type: integer
+      - description: Devices to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.ListDevicesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List every device
+      tags:
+      - Admin
+  /admin/me:
+    get:
+      description: Answers 200 for admins and 403 admin-required for everyone else.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.MeResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Check your admin access
+      tags:
+      - Admin
+  /admin/users:
+    get:
+      description: Searches names and emails, newest account first.
+      parameters:
+      - description: Name or email to look for
+        in: query
+        name: query
+        type: string
+      - description: Only accounts in this state
+        enum:
+        - active
+        - suspended
+        in: query
+        name: status
+        type: string
+      - description: Page size (1-100, default 25)
+        in: query
+        name: limit
+        type: integer
+      - description: Users to skip
+        in: query
+        name: offset
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.ListUsersResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List users
+      tags:
+      - Admin
+  /admin/users/{userId}:
+    delete:
+      description: Permanently deletes the account, its devices and their data, and
+        notifies the user. Admins, and you, can't be deleted here (409).
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Delete a user
+      tags:
+      - Admin
+    get:
+      description: Returns one account.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Get a user
+      tags:
+      - Admin
+    patch:
+      consumes:
+      - application/json
+      description: Changes the first or last name, and notifies the user.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/admin.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.UserResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Change a user's name
+      tags:
+      - Admin
+  /admin/users/{userId}/devices:
+    get:
+      description: Returns the user's devices, newest first, with the firmware version
+        each last reported.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/device.ListDevicesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List a user's devices
+      tags:
+      - Admin
+  /admin/users/{userId}/devices/{id}:
+    delete:
+      description: Permanently deletes the device and its data, and notifies its owner.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Delete a user's device
+      tags:
+      - Admin
+    patch:
+      consumes:
+      - application/json
+      description: 'Partially updates the device and notifies its owner. Sharing can
+        be turned off, never on: is_public and is_location_public accept only false.'
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Fields to update
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/device.UpdateDeviceRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/device.UpdateDeviceResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Update a user's device
+      tags:
+      - Admin
+  /admin/users/{userId}/devices/{id}/current:
+    get:
+      description: Same as /devices/{id}/current, but without the location, which
+        /locations has.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/airquality.CurrentResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Get a user's device's current readings
+      tags:
+      - Admin
+  /admin/users/{userId}/devices/{id}/historical:
+    get:
+      description: Same as /devices/{id}/historical.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Timeline
+        enum:
+        - daily
+        - weekly
+        - monthly
+        - yearly
+        in: query
+        name: timeline
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/airquality.HistoricalResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Get a user's device's past readings
+      tags:
+      - Admin
+  /admin/users/{userId}/devices/{id}/locations:
+    get:
+      description: Same as /devices/{id}/locations.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/devicelocation.ListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List a user's device's locations
+      tags:
+      - Admin
+  /admin/users/{userId}/devices/{id}/log-filters:
+    get:
+      description: Returns the levels and tags the device has stored logs with.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/devicelog.FiltersResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List what a user's device's logs can be filtered by
+      tags:
+      - Admin
+  /admin/users/{userId}/devices/{id}/logs:
+    get:
+      description: Same as /devices/{id}/logs, and can also return only one level
+        or tag. /log-filters has the values to pick from.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Device id (UUID)
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Minimum level
+        enum:
+        - debug
+        - info
+        - warn
+        - error
+        in: query
+        name: level
+        type: string
+      - description: Return only this level; wins over level
+        enum:
+        - debug
+        - info
+        - warn
+        - error
+        in: query
+        name: only
+        type: string
+      - description: Return only this tag
+        in: query
+        name: tag
+        type: string
+      - description: Page size (1-200, default 50)
+        in: query
+        name: limit
+        type: integer
+      - description: Return entries older than this id (from next_before)
+        in: query
+        name: before
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/devicelog.ListResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: List a user's device's logs
+      tags:
+      - Admin
+  /admin/users/{userId}/suspend:
+    post:
+      description: Signs the user out everywhere, blocks sign-in and notifies them.
+        Their devices keep recording. Admins, and you, can't be suspended (409).
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Suspend a user
+      tags:
+      - Admin
+  /admin/users/{userId}/unsuspend:
+    post:
+      description: Lets the user sign in again, and notifies them.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.UserResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Restore a suspended user
+      tags:
+      - Admin
   /air-quality/current:
     get:
       description: Returns sensor metrics averaged over the last hour, the device
@@ -1488,8 +2612,7 @@ paths:
   /devices/{id}/locations:
     get:
       description: Returns the device's 50 latest locations, newest taken first, so
-        the first one is current. Only the owner can see them, and addresses appear
-        nowhere else.
+        the first one is current.
       parameters:
       - description: Device id (UUID)
         in: path
@@ -2044,6 +3167,100 @@ paths:
       summary: List public devices for the community map
       tags:
       - Public
+  /push-tokens:
+    delete:
+      consumes:
+      - application/json
+      description: Stops push notifications to an app install. Call it before signing
+        out. Removing a token that isn't yours or doesn't exist also returns 204.
+      parameters:
+      - description: Token to remove
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/push.RemoveTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Remove a push token
+      tags:
+      - Account
+    put:
+      consumes:
+      - application/json
+      description: Registers this app install, by its Firebase Installation ID, for
+        push notifications to the signed-in user. Saving a token again refreshes it;
+        a token belongs to the last user who saved it.
+      parameters:
+      - description: Token to save
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/push.SaveTokenRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Save a push token
+      tags:
+      - Account
   /version:
     get:
       description: Returns the release the running server was built from.

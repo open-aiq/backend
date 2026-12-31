@@ -21,6 +21,13 @@
     "type": "https://docs.air-iq.net/reference/errors/#mobile-app-required"
   },
   {
+    "slug": "admin-required",
+    "title": "Admin access required",
+    "status": 403,
+    "description": "This action is only available to Open AIQ admins.",
+    "type": "https://docs.air-iq.net/reference/errors/#admin-required"
+  },
+  {
     "slug": "not-found",
     "title": "Resource not found",
     "status": 404,

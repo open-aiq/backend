@@ -9,6 +9,22 @@ import (
 )
 
 var (
+	// AdminsColumns holds the columns for the "admins" table.
+	AdminsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "email", Type: field.TypeString, Unique: true, Size: 320},
+		{Name: "clerk_user_id", Type: field.TypeString, Unique: true, Nullable: true},
+		{Name: "clerk_invitation_id", Type: field.TypeString, Nullable: true},
+		{Name: "invited_by", Type: field.TypeString, Nullable: true},
+		{Name: "joined_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// AdminsTable holds the schema information for the "admins" table.
+	AdminsTable = &schema.Table{
+		Name:       "admins",
+		Columns:    AdminsColumns,
+		PrimaryKey: []*schema.Column{AdminsColumns[0]},
+	}
 	// DevicesColumns holds the columns for the "devices" table.
 	DevicesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -231,14 +247,38 @@ var (
 			},
 		},
 	}
+	// PushTokensColumns holds the columns for the "push_tokens" table.
+	PushTokensColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "token", Type: field.TypeString, Unique: true, Size: 4096},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "platform", Type: field.TypeEnum, Enums: []string{"ios", "android"}},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// PushTokensTable holds the schema information for the "push_tokens" table.
+	PushTokensTable = &schema.Table{
+		Name:       "push_tokens",
+		Columns:    PushTokensColumns,
+		PrimaryKey: []*schema.Column{PushTokensColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "pushtoken_user_id_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{PushTokensColumns[2], PushTokensColumns[5]},
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AdminsTable,
 		DevicesTable,
 		DeviceLogsTable,
 		DeviceReadingsTable,
 		FirmwareReleasesTable,
 		LocationLogsTable,
 		OtaJobsTable,
+		PushTokensTable,
 	}
 )
 
