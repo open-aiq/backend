@@ -79,9 +79,30 @@ func (s *Service) Prepare(ctx context.Context, userID string) func(Message) {
 	}
 }
 
-func (s *Service) send(ctx context.Context, userID string, tokens []string, message Message) {
+// Test sends the user a message now and reports how it went, so an admin can
+// check that notifications work.
+func (s *Service) Test(ctx context.Context, userID string, message Message) (*Delivery, error) {
+	if s.sender == nil {
+		return &Delivery{}, nil
+	}
+	tokens, err := s.repo.Tokens(ctx, userID, maxTokensPerUser)
+	if err != nil {
+		return nil, fmt.Errorf("list push tokens: %w", err)
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, sendTimeout)
+	defer cancel()
+	accepted := s.send(sendCtx, userID, tokens, message)
+	return &Delivery{Enabled: true, Installs: len(tokens), Accepted: accepted}, nil
+}
+
+// send returns how many installs Firebase accepted the message for.
+func (s *Service) send(ctx context.Context, userID string, tokens []string, message Message) int {
+	accepted := 0
 	for _, token := range tokens {
 		err := s.sender.Send(ctx, token, message)
+		if err == nil {
+			accepted++
+		}
 		if errors.Is(err, ErrTokenGone) {
 			err = s.repo.Forget(ctx, token)
 		}
@@ -89,4 +110,5 @@ func (s *Service) send(ctx context.Context, userID string, tokens []string, mess
 			slog.ErrorContext(ctx, "push notification failed", "user_id", userID, "error", err)
 		}
 	}
+	return accepted
 }

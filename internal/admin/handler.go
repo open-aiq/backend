@@ -239,6 +239,37 @@ func (h *Handler) UnsuspendUser(c *gin.Context) {
 	respondUser(c, user, err, "Failed to restore the user.")
 }
 
+// TestNotification godoc
+//
+// @Summary Send a user a test notification
+// @Description Sends a fixed test message to the user's app installs now, and says how many Firebase accepted it for.
+// @Tags Admin
+// @Produce json
+//
+// @Param userId path string true "User id (user_...)"
+//
+// @Success 200 {object} TestNotificationResponse
+// @Failure 401 {object} problem.Problem
+// @Failure 403 {object} problem.Problem
+// @Failure 404 {object} problem.Problem
+// @Failure 422 {object} problem.Problem
+// @Failure 500 {object} problem.Problem
+//
+// @Security BearerAuth
+// @Router /admin/users/{userId}/test-notification [post]
+func (h *Handler) TestNotification(c *gin.Context) {
+	userID, ok := h.target(c)
+	if !ok {
+		return
+	}
+	delivery, err := h.service.TestNotification(c.Request.Context(), middleware.UserID(c), userID)
+	if err != nil {
+		writeError(c, err, "Failed to send the test notification.")
+		return
+	}
+	c.JSON(http.StatusOK, TestNotificationResponse{Data: *delivery})
+}
+
 // ListDevices godoc
 //
 // @Summary List a user's devices

@@ -58,6 +58,7 @@ var wantRoutes = map[string]string{
 	"PATCH /api/v1/admin/users/:userId/devices/:id":           admins,
 	"POST /api/v1/admin/admins":                               admins,
 	"POST /api/v1/admin/users/:userId/suspend":                admins,
+	"POST /api/v1/admin/users/:userId/test-notification":      admins,
 	"POST /api/v1/admin/users/:userId/unsuspend":              admins,
 	"PUT /api/v1/push-tokens":                                 signedIn,
 	"GET /api/v1/air-quality/current":                         signedIn,
