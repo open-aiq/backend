@@ -40,7 +40,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme ci\:workflows swagger\:gen build build\:run build\:clean orm\:gen places\:gen photos\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme ci\:workflows swagger\:gen build build\:run build\:clean orm\:gen erd\:gen places\:gen photos\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -153,9 +153,9 @@ ci\:lint:
 	@$(CI_STEP) ci:lint "go vet and staticcheck" "go vet ./... && staticcheck ./..." \
 		$(MAKE) --no-print-directory --silent lint:check
 
-## ci:generate: CI step: fail if the Ent client, Swagger or problems.json are out of date
+## ci:generate: CI step: fail if the Ent client, Swagger, problems.json or erd.json are out of date
 ci\:generate:
-	@$(CI_STEP) ci:generate "Generated code is up to date" "make orm:gen swagger:gen, then git status" \
+	@$(CI_STEP) ci:generate "Generated code is up to date" "make orm:gen swagger:gen erd:gen, then git status" \
 		sh scripts/check-generated.sh
 
 ## ci:vuln: CI step: scan for known vulnerabilities the code can reach (govulncheck)
@@ -182,6 +182,7 @@ swagger\:gen:
 build:
 	@$(MAKE) --no-print-directory orm:gen
 	@$(MAKE) --no-print-directory swagger:gen
+	@$(MAKE) --no-print-directory erd:gen
 	go build -ldflags "$(LDFLAGS)" -o bin/server ./cmd/server/
 
 ## build:run: Build and run the server
@@ -206,6 +207,10 @@ orm\:gen:
 	@# Ent runs through go run -mod=mod, which adds go.sum lines for its own
 	@# tool dependencies; tidy them away so go.sum stays as ci:mod expects.
 	go mod tidy
+
+## erd:gen: Regenerate the database diagram's data (docs/erd.json) from the Ent schema; run orm:gen first
+erd\:gen:
+	go run ./cmd/erdgen -out docs/erd.json
 
 ## migration:gen: Generate a versioned migration from schema changes. usage: make migration:gen name=<description>
 # Atlas's docker:// driver always invokes a binary named "docker". The target

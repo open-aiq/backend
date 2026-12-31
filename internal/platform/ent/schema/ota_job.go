@@ -5,6 +5,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -21,7 +22,8 @@ func (OtaJob) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("id", uuid.UUID{}).
 			Default(uuid.New).
-			Immutable(),
+			Immutable().
+			Comment("Primary key"),
 		field.UUID("device_id", uuid.UUID{}).
 			Immutable().
 			Comment("Internal id of the device being updated"),
@@ -45,13 +47,16 @@ func (OtaJob) Fields() []ent.Field {
 			NotEmpty().
 			Comment("Clerk user id that approved the update"),
 		field.Time("approved_at").
-			Default(time.Now),
+			Default(time.Now).
+			Comment("When the owner approved the update"),
 		field.Time("created_at").
 			Default(time.Now).
-			Immutable(),
+			Immutable().
+			Comment("When the job was created"),
 		field.Time("updated_at").
 			Default(time.Now).
-			UpdateDefault(time.Now),
+			UpdateDefault(time.Now).
+			Comment("When the job last changed"),
 	}
 }
 
@@ -83,5 +88,13 @@ func (OtaJob) Indexes() []ent.Index {
 			Unique().
 			Annotations(entsql.IndexWhere("status IN ('approved', 'downloading', 'installing')")).
 			StorageKey("otajob_device_id_active"),
+	}
+}
+
+// Annotations of the OtaJob. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (OtaJob) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("Firmware updates an owner approved, each for one monitor and one release."),
 	}
 }

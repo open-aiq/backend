@@ -43,7 +43,7 @@ jobs:
         run: make ci:mod
       - name: Lint · go vet and staticcheck
         run: make ci:lint
-      - name: Generated code · Ent, Swagger, problems.json
+      - name: Generated code · Ent, Swagger, problems.json, erd.json
         run: make ci:generate
       - name: Vulnerabilities · govulncheck
         run: make ci:vuln

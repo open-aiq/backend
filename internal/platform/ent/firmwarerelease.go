@@ -13,10 +13,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// FirmwareRelease is the model entity for the FirmwareRelease schema.
+// Firmware images a monitor can install, one for each version and screen.
 type FirmwareRelease struct {
 	config `json:"-"`
 	// ID of the ent.
+	// Primary key
 	ID uuid.UUID `json:"id,omitempty"`
 	// Semantic version without a leading "v", e.g. "0.2.0"
 	Version string `json:"version,omitempty"`
@@ -30,7 +31,7 @@ type FirmwareRelease struct {
 	Size int64 `json:"size,omitempty"`
 	// Release notes shown to the owner before approving
 	Notes string `json:"notes,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
+	// When the release was registered
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the FirmwareReleaseQuery when eager-loading is set.

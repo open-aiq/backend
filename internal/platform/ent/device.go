@@ -13,13 +13,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// Device is the model entity for the Device schema.
+// Registered air quality monitors. Almost everything else belongs to one.
 type Device struct {
 	config `json:"-"`
 	// ID of the ent.
 	// Primary key; the id used in API paths such as /devices/{id}
 	ID uuid.UUID `json:"id,omitempty"`
-	// Public device identifier, e.g. "dev_<uuid>"
+	// Public device identifier, e.g. "dev_<uuid>"; the device_id in other tables is this table's id instead
 	DeviceID string `json:"device_id,omitempty"`
 	// Human-readable device name
 	Name string `json:"name,omitempty"`

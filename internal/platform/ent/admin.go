@@ -13,10 +13,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// Admin is the model entity for the Admin schema.
+// People who may use the admin pages. A row starts as an invitation by email; the first visit ties it to a Clerk user.
 type Admin struct {
 	config `json:"-"`
 	// ID of the ent.
+	// Primary key
 	ID uuid.UUID `json:"id,omitempty"`
 	// Lowercase email the admin was invited with
 	Email string `json:"email,omitempty"`
@@ -28,7 +29,7 @@ type Admin struct {
 	InvitedBy *string `json:"invited_by,omitempty"`
 	// When the admin first used their access
 	JoinedAt *time.Time `json:"joined_at,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
+	// When the invitation was made
 	CreatedAt    time.Time `json:"created_at,omitempty"`
 	selectValues sql.SelectValues
 }

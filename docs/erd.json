@@ -1,0 +1,1144 @@
+{
+  "version": 1,
+  "tables": [
+    {
+      "id": "admins",
+      "entity": "Admin",
+      "description": "People who may use the admin pages. A row starts as an invitation by email; the first visit ties it to a Clerk user.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "admins.id",
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Primary key"
+        },
+        {
+          "id": "admins.email",
+          "name": "email",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Lowercase email the admin was invited with"
+        },
+        {
+          "id": "admins.clerk_user_id",
+          "name": "clerk_user_id",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Clerk user id, set on the first visit; null while the invitation is open"
+        },
+        {
+          "id": "admins.clerk_invitation_id",
+          "name": "clerk_invitation_id",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Clerk invitation sent to someone without an account; null when none was needed"
+        },
+        {
+          "id": "admins.invited_by",
+          "name": "invited_by",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Email of the admin who sent the invitation; null for the seeded admin"
+        },
+        {
+          "id": "admins.joined_at",
+          "name": "joined_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the admin first used their access"
+        },
+        {
+          "id": "admins.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the invitation was made"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "admins_clerk_user_id_key",
+          "columns": [
+            "clerk_user_id"
+          ],
+          "unique": true
+        },
+        {
+          "name": "admins_email_key",
+          "columns": [
+            "email"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "id": "device_logs",
+      "entity": "DeviceLog",
+      "description": "Important events a monitor uploaded for troubleshooting: warnings, errors, boots, WiFi and updates.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "device_logs.id",
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "identity": true,
+          "description": "Primary key; higher means received later"
+        },
+        {
+          "id": "device_logs.level",
+          "name": "level",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "description": "How serious the event is"
+        },
+        {
+          "id": "device_logs.tag",
+          "name": "tag",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "''",
+          "description": "Subsystem that produced the entry, e.g. wifi, ota, upload"
+        },
+        {
+          "id": "device_logs.message",
+          "name": "message",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "What happened, in the firmware's words"
+        },
+        {
+          "id": "device_logs.uptime_ms",
+          "name": "uptime_ms",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Milliseconds since the device booted when the entry was recorded"
+        },
+        {
+          "id": "device_logs.boot_count",
+          "name": "boot_count",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Device boot counter; groups entries by power cycle"
+        },
+        {
+          "id": "device_logs.device_ts",
+          "name": "device_ts",
+          "type": "timestamptz",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Device wall-clock time (SNTP); null when the clock was not synced"
+        },
+        {
+          "id": "device_logs.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the backend received the entry"
+        },
+        {
+          "id": "device_logs.device_id",
+          "name": "device_id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": true,
+          "unique": false,
+          "description": "Internal id of the device that uploaded the entry"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "devicelog_created_at",
+          "columns": [
+            "created_at"
+          ],
+          "unique": false
+        },
+        {
+          "name": "devicelog_device_id_id",
+          "columns": [
+            "device_id",
+            "id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    {
+      "id": "device_readings",
+      "entity": "DeviceReading",
+      "description": "Air quality and climate measurements a monitor uploaded.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "device_readings.id",
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "identity": true
+        },
+        {
+          "id": "device_readings.pm1_0",
+          "name": "pm1_0",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "PM1.0 concentration (µg/m³)"
+        },
+        {
+          "id": "device_readings.pm2_5",
+          "name": "pm2_5",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "PM2.5 concentration (µg/m³)"
+        },
+        {
+          "id": "device_readings.pm10_0",
+          "name": "pm10_0",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "PM10 concentration (µg/m³)"
+        },
+        {
+          "id": "device_readings.pms_provider",
+          "name": "pms_provider",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Particulate matter sensor model, e.g. \"pms5003\""
+        },
+        {
+          "id": "device_readings.aqi",
+          "name": "aqi",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Device-calculated Air Quality Index (US EPA scale; can exceed 500 in extreme pollution)"
+        },
+        {
+          "id": "device_readings.temperature",
+          "name": "temperature",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Temperature (°C)"
+        },
+        {
+          "id": "device_readings.humidity",
+          "name": "humidity",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Relative humidity (%)"
+        },
+        {
+          "id": "device_readings.heat_index",
+          "name": "heat_index",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Heat index / feels-like temperature (°C)"
+        },
+        {
+          "id": "device_readings.temperature_provider",
+          "name": "temperature_provider",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Temperature sensor model, e.g. \"sht30\""
+        },
+        {
+          "id": "device_readings.lat",
+          "name": "lat",
+          "type": "double precision",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "No longer written; location_log_id replaced it. Latitude in older readings"
+        },
+        {
+          "id": "device_readings.lon",
+          "name": "lon",
+          "type": "double precision",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "No longer written; location_log_id replaced it. Longitude in older readings"
+        },
+        {
+          "id": "device_readings.location_provider",
+          "name": "location_provider",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "No longer written; location_log_id replaced it. Source of the location in older readings, e.g. \"mobile\""
+        },
+        {
+          "id": "device_readings.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the row was inserted"
+        },
+        {
+          "id": "device_readings.device_id",
+          "name": "device_id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": true,
+          "unique": false,
+          "description": "Internal id of the device that uploaded this reading"
+        },
+        {
+          "id": "device_readings.location_log_id",
+          "name": "location_log_id",
+          "type": "bigint",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": true,
+          "unique": false,
+          "description": "Where the device was when the reading arrived; null if it had no location"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "devicereading_created_at",
+          "columns": [
+            "created_at"
+          ],
+          "unique": false
+        },
+        {
+          "name": "devicereading_device_id_created_at",
+          "columns": [
+            "device_id",
+            "created_at"
+          ],
+          "unique": false
+        },
+        {
+          "name": "devicereading_location_log_id",
+          "columns": [
+            "location_log_id"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    {
+      "id": "devices",
+      "entity": "Device",
+      "description": "Registered air quality monitors. Almost everything else belongs to one.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "devices.id",
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Primary key; the id used in API paths such as /devices/{id}"
+        },
+        {
+          "id": "devices.device_id",
+          "name": "device_id",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Public device identifier, e.g. \"dev_<uuid>\"; the device_id in other tables is this table's id instead"
+        },
+        {
+          "id": "devices.name",
+          "name": "name",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Human-readable device name"
+        },
+        {
+          "id": "devices.owner_id",
+          "name": "owner_id",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Clerk user id that owns the device; unset for legacy devices, which private APIs never show"
+        },
+        {
+          "id": "devices.is_outdoor",
+          "name": "is_outdoor",
+          "type": "boolean",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "false",
+          "description": "Whether the device is installed outdoors"
+        },
+        {
+          "id": "devices.is_public",
+          "name": "is_public",
+          "type": "boolean",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "false",
+          "description": "Whether the owner shares this device's data publicly"
+        },
+        {
+          "id": "devices.is_location_public",
+          "name": "is_location_public",
+          "type": "boolean",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "false",
+          "description": "Whether the owner explicitly shares the device's exact telemetry location publicly"
+        },
+        {
+          "id": "devices.firmware_version",
+          "name": "firmware_version",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Firmware version last reported in the X-Firmware-Version header; null until the device reports one"
+        },
+        {
+          "id": "devices.screen",
+          "name": "screen",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "enum": [
+            "sh1106",
+            "ssd1306"
+          ],
+          "description": "Screen controller last reported in the X-Screen header; null until the device reports one, and then treated as sh1106"
+        },
+        {
+          "id": "devices.device_key",
+          "name": "device_key",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Hex SHA-256 digest of the secret device key (\"sk_<random>\"); the raw key is shown once at creation/rotation and never stored"
+        },
+        {
+          "id": "devices.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the device was registered"
+        },
+        {
+          "id": "devices.updated_at",
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the device was last updated"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "device_created_at",
+          "columns": [
+            "created_at"
+          ],
+          "unique": false
+        },
+        {
+          "name": "device_owner_id_created_at",
+          "columns": [
+            "owner_id",
+            "created_at"
+          ],
+          "unique": false
+        },
+        {
+          "name": "devices_device_id_key",
+          "columns": [
+            "device_id"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "id": "firmware_releases",
+      "entity": "FirmwareRelease",
+      "description": "Firmware images a monitor can install, one for each version and screen.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "firmware_releases.id",
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Primary key"
+        },
+        {
+          "id": "firmware_releases.version",
+          "name": "version",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Semantic version without a leading \"v\", e.g. \"0.2.0\""
+        },
+        {
+          "id": "firmware_releases.screen",
+          "name": "screen",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "'sh1106'",
+          "enum": [
+            "sh1106",
+            "ssd1306"
+          ],
+          "description": "Screen controller the image is built for"
+        },
+        {
+          "id": "firmware_releases.url",
+          "name": "url",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "HTTPS URL of the OTA app image (.bin)"
+        },
+        {
+          "id": "firmware_releases.sha256",
+          "name": "sha256",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Lowercase hex SHA-256 of the image"
+        },
+        {
+          "id": "firmware_releases.size",
+          "name": "size",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Image size in bytes"
+        },
+        {
+          "id": "firmware_releases.notes",
+          "name": "notes",
+          "type": "text",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "''",
+          "description": "Release notes shown to the owner before approving"
+        },
+        {
+          "id": "firmware_releases.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the release was registered"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "firmwarerelease_version_screen",
+          "columns": [
+            "version",
+            "screen"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "id": "location_logs",
+      "entity": "LocationLog",
+      "description": "Places a monitor has been. The entry with the newest taken_at is where it is now.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "location_logs.id",
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "identity": true,
+          "description": "Primary key"
+        },
+        {
+          "id": "location_logs.lat",
+          "name": "lat",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Latitude in degrees"
+        },
+        {
+          "id": "location_logs.lon",
+          "name": "lon",
+          "type": "double precision",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Longitude in degrees"
+        },
+        {
+          "id": "location_logs.address",
+          "name": "address",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Postal address, shown to the owner only; null when only coordinates are known"
+        },
+        {
+          "id": "location_logs.source",
+          "name": "source",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "enum": [
+            "monitor",
+            "app"
+          ],
+          "description": "Who sent the entry: the monitor itself, or its owner's app"
+        },
+        {
+          "id": "location_logs.taken_at",
+          "name": "taken_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the app took the location"
+        },
+        {
+          "id": "location_logs.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the backend received the entry"
+        },
+        {
+          "id": "location_logs.device_id",
+          "name": "device_id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": true,
+          "unique": false,
+          "description": "Internal id of the device that was there"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "locationlog_device_id_taken_at",
+          "columns": [
+            "device_id",
+            "taken_at"
+          ],
+          "unique": true
+        }
+      ]
+    },
+    {
+      "id": "ota_jobs",
+      "entity": "OtaJob",
+      "description": "Firmware updates an owner approved, each for one monitor and one release.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "ota_jobs.id",
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Primary key"
+        },
+        {
+          "id": "ota_jobs.status",
+          "name": "status",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "'approved'",
+          "enum": [
+            "approved",
+            "downloading",
+            "installing",
+            "succeeded",
+            "failed",
+            "cancelled"
+          ],
+          "description": "approved -> downloading -> installing -> succeeded | failed; cancelled before download"
+        },
+        {
+          "id": "ota_jobs.progress",
+          "name": "progress",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "default": "0",
+          "description": "Download progress percentage reported by the device"
+        },
+        {
+          "id": "ota_jobs.error",
+          "name": "error",
+          "type": "varchar",
+          "nullable": true,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Failure reason reported by the device"
+        },
+        {
+          "id": "ota_jobs.approved_by",
+          "name": "approved_by",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Clerk user id that approved the update"
+        },
+        {
+          "id": "ota_jobs.approved_at",
+          "name": "approved_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the owner approved the update"
+        },
+        {
+          "id": "ota_jobs.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the job was created"
+        },
+        {
+          "id": "ota_jobs.updated_at",
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the job last changed"
+        },
+        {
+          "id": "ota_jobs.device_id",
+          "name": "device_id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": true,
+          "unique": false,
+          "description": "Internal id of the device being updated"
+        },
+        {
+          "id": "ota_jobs.release_id",
+          "name": "release_id",
+          "type": "uuid",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": true,
+          "unique": false,
+          "description": "Firmware release being installed"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "otajob_device_id_active",
+          "columns": [
+            "device_id"
+          ],
+          "unique": true,
+          "where": "status IN ('approved', 'downloading', 'installing')"
+        },
+        {
+          "name": "otajob_device_id_created_at",
+          "columns": [
+            "device_id",
+            "created_at"
+          ],
+          "unique": false
+        }
+      ]
+    },
+    {
+      "id": "push_tokens",
+      "entity": "PushToken",
+      "description": "App installs that can get push notifications, each tied to its signed-in user.",
+      "primaryKey": [
+        "id"
+      ],
+      "columns": [
+        {
+          "id": "push_tokens.id",
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "primaryKey": true,
+          "foreignKey": false,
+          "unique": true,
+          "identity": true,
+          "description": "Primary key"
+        },
+        {
+          "id": "push_tokens.token",
+          "name": "token",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": true,
+          "description": "Firebase Installation ID that notifications are sent to"
+        },
+        {
+          "id": "push_tokens.user_id",
+          "name": "user_id",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "Clerk user id signed in on that install"
+        },
+        {
+          "id": "push_tokens.platform",
+          "name": "platform",
+          "type": "varchar",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "enum": [
+            "ios",
+            "android"
+          ],
+          "description": "Phone system the app runs on"
+        },
+        {
+          "id": "push_tokens.created_at",
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the install first registered"
+        },
+        {
+          "id": "push_tokens.updated_at",
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "primaryKey": false,
+          "foreignKey": false,
+          "unique": false,
+          "description": "When the app last confirmed the token"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "push_tokens_token_key",
+          "columns": [
+            "token"
+          ],
+          "unique": true
+        },
+        {
+          "name": "pushtoken_user_id_updated_at",
+          "columns": [
+            "user_id",
+            "updated_at"
+          ],
+          "unique": false
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "id": "device_logs.device_id->devices.id",
+      "name": "device_logs_devices_logs",
+      "from": {
+        "table": "device_logs",
+        "columns": [
+          "device_id"
+        ]
+      },
+      "to": {
+        "table": "devices",
+        "columns": [
+          "id"
+        ]
+      },
+      "oneToOne": false,
+      "optional": false,
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "id": "device_readings.device_id->devices.id",
+      "name": "device_readings_devices_readings",
+      "from": {
+        "table": "device_readings",
+        "columns": [
+          "device_id"
+        ]
+      },
+      "to": {
+        "table": "devices",
+        "columns": [
+          "id"
+        ]
+      },
+      "oneToOne": false,
+      "optional": false,
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "id": "device_readings.location_log_id->location_logs.id",
+      "name": "device_readings_location_logs_readings",
+      "from": {
+        "table": "device_readings",
+        "columns": [
+          "location_log_id"
+        ]
+      },
+      "to": {
+        "table": "location_logs",
+        "columns": [
+          "id"
+        ]
+      },
+      "oneToOne": false,
+      "optional": true,
+      "onDelete": "SET NULL",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "id": "location_logs.device_id->devices.id",
+      "name": "location_logs_devices_location_logs",
+      "from": {
+        "table": "location_logs",
+        "columns": [
+          "device_id"
+        ]
+      },
+      "to": {
+        "table": "devices",
+        "columns": [
+          "id"
+        ]
+      },
+      "oneToOne": false,
+      "optional": false,
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "id": "ota_jobs.device_id->devices.id",
+      "name": "ota_jobs_devices_ota_jobs",
+      "from": {
+        "table": "ota_jobs",
+        "columns": [
+          "device_id"
+        ]
+      },
+      "to": {
+        "table": "devices",
+        "columns": [
+          "id"
+        ]
+      },
+      "oneToOne": false,
+      "optional": false,
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    },
+    {
+      "id": "ota_jobs.release_id->firmware_releases.id",
+      "name": "ota_jobs_firmware_releases_ota_jobs",
+      "from": {
+        "table": "ota_jobs",
+        "columns": [
+          "release_id"
+        ]
+      },
+      "to": {
+        "table": "firmware_releases",
+        "columns": [
+          "id"
+        ]
+      },
+      "oneToOne": false,
+      "optional": false,
+      "onDelete": "CASCADE",
+      "onUpdate": "NO ACTION"
+    }
+  ]
+}

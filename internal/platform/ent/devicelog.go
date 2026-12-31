@@ -14,18 +14,19 @@ import (
 	"github.com/google/uuid"
 )
 
-// DeviceLog is the model entity for the DeviceLog schema.
+// Important events a monitor uploaded for troubleshooting: warnings, errors, boots, WiFi and updates.
 type DeviceLog struct {
 	config `json:"-"`
 	// ID of the ent.
+	// Primary key; higher means received later
 	ID int64 `json:"id,omitempty"`
-	// DeviceID holds the value of the "device_id" field.
+	// Internal id of the device that uploaded the entry
 	DeviceID uuid.UUID `json:"device_id,omitempty"`
-	// Level holds the value of the "level" field.
+	// How serious the event is
 	Level devicelog.Level `json:"level,omitempty"`
 	// Subsystem that produced the entry, e.g. wifi, ota, upload
 	Tag string `json:"tag,omitempty"`
-	// Message holds the value of the "message" field.
+	// What happened, in the firmware's words
 	Message string `json:"message,omitempty"`
 	// Milliseconds since the device booted when the entry was recorded
 	UptimeMs int64 `json:"uptime_ms,omitempty"`

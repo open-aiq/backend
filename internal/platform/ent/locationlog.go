@@ -14,12 +14,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// LocationLog is the model entity for the LocationLog schema.
+// Places a monitor has been. The entry with the newest taken_at is where it is now.
 type LocationLog struct {
 	config `json:"-"`
 	// ID of the ent.
+	// Primary key
 	ID int64 `json:"id,omitempty"`
-	// DeviceID holds the value of the "device_id" field.
+	// Internal id of the device that was there
 	DeviceID uuid.UUID `json:"device_id,omitempty"`
 	// Latitude in degrees
 	Lat float64 `json:"lat,omitempty"`

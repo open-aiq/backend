@@ -5,6 +5,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -32,7 +33,7 @@ func (Device) Fields() []ent.Field {
 			NotEmpty().
 			Immutable().
 			Unique().
-			Comment(`Public device identifier, e.g. "dev_<uuid>"`),
+			Comment(`Public device identifier, e.g. "dev_<uuid>"; the device_id in other tables is this table's id instead`),
 		field.String("name").
 			NotEmpty().
 			Comment("Human-readable device name"),
@@ -94,5 +95,13 @@ func (Device) Indexes() []ent.Index {
 		// Listings are ordered by registration time.
 		index.Fields("created_at"),
 		index.Fields("owner_id", "created_at"),
+	}
+}
+
+// Annotations of the Device. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (Device) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("Registered air quality monitors. Almost everything else belongs to one."),
 	}
 }
