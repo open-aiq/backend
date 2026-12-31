@@ -3,6 +3,7 @@ package devicelog
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -80,18 +81,18 @@ func (s *Service) Ingest(ctx context.Context, deviceID uuid.UUID, req UploadRequ
 // List returns a device's logs for its owner, newest first, plus the cursor
 // for the next page.
 func (s *Service) List(ctx context.Context, ownerID string, deviceID uuid.UUID, query ListQuery) ([]Log, *int64, error) {
-	owned, err := s.repo.DeviceOwned(ctx, ownerID, deviceID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("check owner: %w", err)
-	}
-	if !owned {
-		return nil, nil, owner.ErrDeviceNotFound
+	if err := s.checkOwner(ctx, ownerID, deviceID); err != nil {
+		return nil, nil, err
 	}
 	limit := query.Limit
 	if limit == 0 {
 		limit = defaultLimit
 	}
-	rows, err := s.repo.List(ctx, deviceID, levelsFrom(query.Level), query.Before, limit+1)
+	levels := levelsFrom(query.Level)
+	if query.Only != "" {
+		levels = []entlog.Level{entlog.Level(query.Only)}
+	}
+	rows, err := s.repo.List(ctx, deviceID, levels, query.Tag, query.Before, limit+1)
 	if err != nil {
 		return nil, nil, fmt.Errorf("list logs: %w", err)
 	}
@@ -106,6 +107,41 @@ func (s *Service) List(ctx context.Context, ownerID string, deviceID uuid.UUID, 
 		out = append(out, toLog(row))
 	}
 	return out, next, nil
+}
+
+// Filters returns the levels and tags a device has logs with.
+func (s *Service) Filters(ctx context.Context, ownerID string, deviceID uuid.UUID) (*Filters, error) {
+	if err := s.checkOwner(ctx, ownerID, deviceID); err != nil {
+		return nil, err
+	}
+	stored, err := s.repo.Levels(ctx, deviceID)
+	if err != nil {
+		return nil, fmt.Errorf("list log levels: %w", err)
+	}
+	tags, err := s.repo.Tags(ctx, deviceID)
+	if err != nil {
+		return nil, fmt.Errorf("list log tags: %w", err)
+	}
+	out := &Filters{Levels: make([]string, 0, len(stored)), Tags: make([]string, 0, len(tags))}
+	for _, level := range levelOrder {
+		if slices.Contains(stored, string(level)) {
+			out.Levels = append(out.Levels, string(level))
+		}
+	}
+	out.Tags = append(out.Tags, tags...)
+	slices.Sort(out.Tags)
+	return out, nil
+}
+
+func (s *Service) checkOwner(ctx context.Context, ownerID string, deviceID uuid.UUID) error {
+	owned, err := s.repo.DeviceOwned(ctx, ownerID, deviceID)
+	if err != nil {
+		return fmt.Errorf("check owner: %w", err)
+	}
+	if !owned {
+		return owner.ErrDeviceNotFound
+	}
+	return nil
 }
 
 // Purge deletes logs older than the retention period.

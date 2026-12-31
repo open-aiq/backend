@@ -11,12 +11,14 @@ import (
 
 	"go-aiq-backend/internal/platform/ent/migrate"
 
+	"go-aiq-backend/internal/platform/ent/admin"
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
 	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
+	"go-aiq-backend/internal/platform/ent/pushtoken"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
@@ -30,6 +32,8 @@ type Client struct {
 	config
 	// Schema is the client for creating, migrating and dropping schema.
 	Schema *migrate.Schema
+	// Admin is the client for interacting with the Admin builders.
+	Admin *AdminClient
 	// Device is the client for interacting with the Device builders.
 	Device *DeviceClient
 	// DeviceLog is the client for interacting with the DeviceLog builders.
@@ -42,6 +46,8 @@ type Client struct {
 	LocationLog *LocationLogClient
 	// OtaJob is the client for interacting with the OtaJob builders.
 	OtaJob *OtaJobClient
+	// PushToken is the client for interacting with the PushToken builders.
+	PushToken *PushTokenClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -53,12 +59,14 @@ func NewClient(opts ...Option) *Client {
 
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
+	c.Admin = NewAdminClient(c.config)
 	c.Device = NewDeviceClient(c.config)
 	c.DeviceLog = NewDeviceLogClient(c.config)
 	c.DeviceReading = NewDeviceReadingClient(c.config)
 	c.FirmwareRelease = NewFirmwareReleaseClient(c.config)
 	c.LocationLog = NewLocationLogClient(c.config)
 	c.OtaJob = NewOtaJobClient(c.config)
+	c.PushToken = NewPushTokenClient(c.config)
 }
 
 type (
@@ -151,12 +159,14 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	return &Tx{
 		ctx:             ctx,
 		config:          cfg,
+		Admin:           NewAdminClient(cfg),
 		Device:          NewDeviceClient(cfg),
 		DeviceLog:       NewDeviceLogClient(cfg),
 		DeviceReading:   NewDeviceReadingClient(cfg),
 		FirmwareRelease: NewFirmwareReleaseClient(cfg),
 		LocationLog:     NewLocationLogClient(cfg),
 		OtaJob:          NewOtaJobClient(cfg),
+		PushToken:       NewPushTokenClient(cfg),
 	}, nil
 }
 
@@ -176,19 +186,21 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	return &Tx{
 		ctx:             ctx,
 		config:          cfg,
+		Admin:           NewAdminClient(cfg),
 		Device:          NewDeviceClient(cfg),
 		DeviceLog:       NewDeviceLogClient(cfg),
 		DeviceReading:   NewDeviceReadingClient(cfg),
 		FirmwareRelease: NewFirmwareReleaseClient(cfg),
 		LocationLog:     NewLocationLogClient(cfg),
 		OtaJob:          NewOtaJobClient(cfg),
+		PushToken:       NewPushTokenClient(cfg),
 	}, nil
 }
 
 // Debug returns a new debug-client. It's used to get verbose logging on specific operations.
 //
 //	client.Debug().
-//		Device.
+//		Admin.
 //		Query().
 //		Count(ctx)
 func (c *Client) Debug() *Client {
@@ -211,8 +223,8 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.Device, c.DeviceLog, c.DeviceReading, c.FirmwareRelease, c.LocationLog,
-		c.OtaJob,
+		c.Admin, c.Device, c.DeviceLog, c.DeviceReading, c.FirmwareRelease,
+		c.LocationLog, c.OtaJob, c.PushToken,
 	} {
 		n.Use(hooks...)
 	}
@@ -222,8 +234,8 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.Device, c.DeviceLog, c.DeviceReading, c.FirmwareRelease, c.LocationLog,
-		c.OtaJob,
+		c.Admin, c.Device, c.DeviceLog, c.DeviceReading, c.FirmwareRelease,
+		c.LocationLog, c.OtaJob, c.PushToken,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -232,6 +244,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 // Mutate implements the ent.Mutator interface.
 func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
+	case *AdminMutation:
+		return c.Admin.mutate(ctx, m)
 	case *DeviceMutation:
 		return c.Device.mutate(ctx, m)
 	case *DeviceLogMutation:
@@ -244,8 +258,143 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.LocationLog.mutate(ctx, m)
 	case *OtaJobMutation:
 		return c.OtaJob.mutate(ctx, m)
+	case *PushTokenMutation:
+		return c.PushToken.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
+	}
+}
+
+// AdminClient is a client for the Admin schema.
+type AdminClient struct {
+	config
+}
+
+// NewAdminClient returns a client for the Admin from the given config.
+func NewAdminClient(c config) *AdminClient {
+	return &AdminClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `admin.Hooks(f(g(h())))`.
+func (c *AdminClient) Use(hooks ...Hook) {
+	c.hooks.Admin = append(c.hooks.Admin, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `admin.Intercept(f(g(h())))`.
+func (c *AdminClient) Intercept(interceptors ...Interceptor) {
+	c.inters.Admin = append(c.inters.Admin, interceptors...)
+}
+
+// Create returns a builder for creating a Admin entity.
+func (c *AdminClient) Create() *AdminCreate {
+	mutation := newAdminMutation(c.config, OpCreate)
+	return &AdminCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of Admin entities.
+func (c *AdminClient) CreateBulk(builders ...*AdminCreate) *AdminCreateBulk {
+	return &AdminCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *AdminClient) MapCreateBulk(slice any, setFunc func(*AdminCreate, int)) *AdminCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &AdminCreateBulk{err: fmt.Errorf("calling to AdminClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*AdminCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &AdminCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for Admin.
+func (c *AdminClient) Update() *AdminUpdate {
+	mutation := newAdminMutation(c.config, OpUpdate)
+	return &AdminUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *AdminClient) UpdateOne(_m *Admin) *AdminUpdateOne {
+	mutation := newAdminMutation(c.config, OpUpdateOne, withAdmin(_m))
+	return &AdminUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *AdminClient) UpdateOneID(id uuid.UUID) *AdminUpdateOne {
+	mutation := newAdminMutation(c.config, OpUpdateOne, withAdminID(id))
+	return &AdminUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for Admin.
+func (c *AdminClient) Delete() *AdminDelete {
+	mutation := newAdminMutation(c.config, OpDelete)
+	return &AdminDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *AdminClient) DeleteOne(_m *Admin) *AdminDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *AdminClient) DeleteOneID(id uuid.UUID) *AdminDeleteOne {
+	builder := c.Delete().Where(admin.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &AdminDeleteOne{builder}
+}
+
+// Query returns a query builder for Admin.
+func (c *AdminClient) Query() *AdminQuery {
+	return &AdminQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeAdmin},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a Admin entity by its id.
+func (c *AdminClient) Get(ctx context.Context, id uuid.UUID) (*Admin, error) {
+	return c.Query().Where(admin.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *AdminClient) GetX(ctx context.Context, id uuid.UUID) *Admin {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *AdminClient) Hooks() []Hook {
+	return c.hooks.Admin
+}
+
+// Interceptors returns the client interceptors.
+func (c *AdminClient) Interceptors() []Interceptor {
+	return c.inters.Admin
+}
+
+func (c *AdminClient) mutate(ctx context.Context, m *AdminMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&AdminCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&AdminUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&AdminUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&AdminDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown Admin mutation op: %q", m.Op())
 	}
 }
 
@@ -1239,14 +1388,147 @@ func (c *OtaJobClient) mutate(ctx context.Context, m *OtaJobMutation) (Value, er
 	}
 }
 
+// PushTokenClient is a client for the PushToken schema.
+type PushTokenClient struct {
+	config
+}
+
+// NewPushTokenClient returns a client for the PushToken from the given config.
+func NewPushTokenClient(c config) *PushTokenClient {
+	return &PushTokenClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `pushtoken.Hooks(f(g(h())))`.
+func (c *PushTokenClient) Use(hooks ...Hook) {
+	c.hooks.PushToken = append(c.hooks.PushToken, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `pushtoken.Intercept(f(g(h())))`.
+func (c *PushTokenClient) Intercept(interceptors ...Interceptor) {
+	c.inters.PushToken = append(c.inters.PushToken, interceptors...)
+}
+
+// Create returns a builder for creating a PushToken entity.
+func (c *PushTokenClient) Create() *PushTokenCreate {
+	mutation := newPushTokenMutation(c.config, OpCreate)
+	return &PushTokenCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of PushToken entities.
+func (c *PushTokenClient) CreateBulk(builders ...*PushTokenCreate) *PushTokenCreateBulk {
+	return &PushTokenCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *PushTokenClient) MapCreateBulk(slice any, setFunc func(*PushTokenCreate, int)) *PushTokenCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &PushTokenCreateBulk{err: fmt.Errorf("calling to PushTokenClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*PushTokenCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &PushTokenCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for PushToken.
+func (c *PushTokenClient) Update() *PushTokenUpdate {
+	mutation := newPushTokenMutation(c.config, OpUpdate)
+	return &PushTokenUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *PushTokenClient) UpdateOne(_m *PushToken) *PushTokenUpdateOne {
+	mutation := newPushTokenMutation(c.config, OpUpdateOne, withPushToken(_m))
+	return &PushTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *PushTokenClient) UpdateOneID(id int64) *PushTokenUpdateOne {
+	mutation := newPushTokenMutation(c.config, OpUpdateOne, withPushTokenID(id))
+	return &PushTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for PushToken.
+func (c *PushTokenClient) Delete() *PushTokenDelete {
+	mutation := newPushTokenMutation(c.config, OpDelete)
+	return &PushTokenDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *PushTokenClient) DeleteOne(_m *PushToken) *PushTokenDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *PushTokenClient) DeleteOneID(id int64) *PushTokenDeleteOne {
+	builder := c.Delete().Where(pushtoken.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &PushTokenDeleteOne{builder}
+}
+
+// Query returns a query builder for PushToken.
+func (c *PushTokenClient) Query() *PushTokenQuery {
+	return &PushTokenQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypePushToken},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a PushToken entity by its id.
+func (c *PushTokenClient) Get(ctx context.Context, id int64) (*PushToken, error) {
+	return c.Query().Where(pushtoken.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *PushTokenClient) GetX(ctx context.Context, id int64) *PushToken {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *PushTokenClient) Hooks() []Hook {
+	return c.hooks.PushToken
+}
+
+// Interceptors returns the client interceptors.
+func (c *PushTokenClient) Interceptors() []Interceptor {
+	return c.inters.PushToken
+}
+
+func (c *PushTokenClient) mutate(ctx context.Context, m *PushTokenMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&PushTokenCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&PushTokenUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&PushTokenUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&PushTokenDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown PushToken mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Device, DeviceLog, DeviceReading, FirmwareRelease, LocationLog,
-		OtaJob []ent.Hook
+		Admin, Device, DeviceLog, DeviceReading, FirmwareRelease, LocationLog, OtaJob,
+		PushToken []ent.Hook
 	}
 	inters struct {
-		Device, DeviceLog, DeviceReading, FirmwareRelease, LocationLog,
-		OtaJob []ent.Interceptor
+		Admin, Device, DeviceLog, DeviceReading, FirmwareRelease, LocationLog, OtaJob,
+		PushToken []ent.Interceptor
 	}
 )

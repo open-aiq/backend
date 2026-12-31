@@ -27,8 +27,14 @@ type Repository interface {
 	CreateBatch(ctx context.Context, deviceID uuid.UUID, logs []NewLog) error
 	// DeviceOwned reports whether ownerID owns the device.
 	DeviceOwned(ctx context.Context, ownerID string, deviceID uuid.UUID) (bool, error)
-	// List returns up to limit logs at or above the given levels, newest first, with id < before (0 = no cursor).
-	List(ctx context.Context, deviceID uuid.UUID, levels []entlog.Level, before int64, limit int) ([]*ent.DeviceLog, error)
+	// List returns up to limit logs at the given levels, newest first, with
+	// id < before (0 = no cursor). An empty tag matches every tag.
+	List(ctx context.Context, deviceID uuid.UUID, levels []entlog.Level, tag string, before int64, limit int) ([]*ent.DeviceLog, error)
+	// Levels returns each level the device has stored logs at, in any order.
+	Levels(ctx context.Context, deviceID uuid.UUID) ([]string, error)
+	// Tags returns each tag the device's logs have, in any order. Logs without
+	// one are left out.
+	Tags(ctx context.Context, deviceID uuid.UUID) ([]string, error)
 	DeleteOlderThan(ctx context.Context, cutoff time.Time) (int, error)
 }
 
@@ -60,12 +66,23 @@ func (r *entRepository) DeviceOwned(ctx context.Context, ownerID string, deviceI
 	return r.client.Device.Query().Where(owner.Device(ownerID, deviceID)).Exist(ctx)
 }
 
-func (r *entRepository) List(ctx context.Context, deviceID uuid.UUID, levels []entlog.Level, before int64, limit int) ([]*ent.DeviceLog, error) {
+func (r *entRepository) List(ctx context.Context, deviceID uuid.UUID, levels []entlog.Level, tag string, before int64, limit int) ([]*ent.DeviceLog, error) {
 	query := r.client.DeviceLog.Query().Where(entlog.DeviceID(deviceID), entlog.LevelIn(levels...))
+	if tag != "" {
+		query = query.Where(entlog.Tag(tag))
+	}
 	if before > 0 {
 		query = query.Where(entlog.IDLT(before))
 	}
 	return query.Order(entlog.ByID(entsql.OrderDesc())).Limit(limit).All(ctx)
+}
+
+func (r *entRepository) Levels(ctx context.Context, deviceID uuid.UUID) ([]string, error) {
+	return r.client.DeviceLog.Query().Where(entlog.DeviceID(deviceID)).GroupBy(entlog.FieldLevel).Strings(ctx)
+}
+
+func (r *entRepository) Tags(ctx context.Context, deviceID uuid.UUID) ([]string, error) {
+	return r.client.DeviceLog.Query().Where(entlog.DeviceID(deviceID), entlog.TagNEQ("")).GroupBy(entlog.FieldTag).Strings(ctx)
 }
 
 func (r *entRepository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int, error) {

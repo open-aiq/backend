@@ -6,6 +6,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// Admin is the predicate function for admin builders.
+type Admin func(*sql.Selector)
+
 // Device is the predicate function for device builders.
 type Device func(*sql.Selector)
 
@@ -23,3 +26,6 @@ type LocationLog func(*sql.Selector)
 
 // OtaJob is the predicate function for otajob builders.
 type OtaJob func(*sql.Selector)
+
+// PushToken is the predicate function for pushtoken builders.
+type PushToken func(*sql.Selector)

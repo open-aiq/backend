@@ -3,12 +3,14 @@
 package ent
 
 import (
+	"go-aiq-backend/internal/platform/ent/admin"
 	"go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/ent/devicelog"
 	"go-aiq-backend/internal/platform/ent/devicereading"
 	"go-aiq-backend/internal/platform/ent/firmwarerelease"
 	"go-aiq-backend/internal/platform/ent/locationlog"
 	"go-aiq-backend/internal/platform/ent/otajob"
+	"go-aiq-backend/internal/platform/ent/pushtoken"
 	"go-aiq-backend/internal/platform/ent/schema"
 	"time"
 
@@ -19,6 +21,34 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	adminFields := schema.Admin{}.Fields()
+	_ = adminFields
+	// adminDescEmail is the schema descriptor for email field.
+	adminDescEmail := adminFields[1].Descriptor()
+	// admin.EmailValidator is a validator for the "email" field. It is called by the builders before save.
+	admin.EmailValidator = func() func(string) error {
+		validators := adminDescEmail.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(email string) error {
+			for _, fn := range fns {
+				if err := fn(email); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// adminDescCreatedAt is the schema descriptor for created_at field.
+	adminDescCreatedAt := adminFields[6].Descriptor()
+	// admin.DefaultCreatedAt holds the default value on creation for the created_at field.
+	admin.DefaultCreatedAt = adminDescCreatedAt.Default.(func() time.Time)
+	// adminDescID is the schema descriptor for id field.
+	adminDescID := adminFields[0].Descriptor()
+	// admin.DefaultID holds the default value on creation for the id field.
+	admin.DefaultID = adminDescID.Default.(func() uuid.UUID)
 	deviceFields := schema.Device{}.Fields()
 	_ = deviceFields
 	// deviceDescDeviceID is the schema descriptor for device_id field.
@@ -351,4 +381,38 @@ func init() {
 	otajobDescID := otajobFields[0].Descriptor()
 	// otajob.DefaultID holds the default value on creation for the id field.
 	otajob.DefaultID = otajobDescID.Default.(func() uuid.UUID)
+	pushtokenFields := schema.PushToken{}.Fields()
+	_ = pushtokenFields
+	// pushtokenDescToken is the schema descriptor for token field.
+	pushtokenDescToken := pushtokenFields[1].Descriptor()
+	// pushtoken.TokenValidator is a validator for the "token" field. It is called by the builders before save.
+	pushtoken.TokenValidator = func() func(string) error {
+		validators := pushtokenDescToken.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(token string) error {
+			for _, fn := range fns {
+				if err := fn(token); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// pushtokenDescUserID is the schema descriptor for user_id field.
+	pushtokenDescUserID := pushtokenFields[2].Descriptor()
+	// pushtoken.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	pushtoken.UserIDValidator = pushtokenDescUserID.Validators[0].(func(string) error)
+	// pushtokenDescCreatedAt is the schema descriptor for created_at field.
+	pushtokenDescCreatedAt := pushtokenFields[4].Descriptor()
+	// pushtoken.DefaultCreatedAt holds the default value on creation for the created_at field.
+	pushtoken.DefaultCreatedAt = pushtokenDescCreatedAt.Default.(func() time.Time)
+	// pushtokenDescUpdatedAt is the schema descriptor for updated_at field.
+	pushtokenDescUpdatedAt := pushtokenFields[5].Descriptor()
+	// pushtoken.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	pushtoken.DefaultUpdatedAt = pushtokenDescUpdatedAt.Default.(func() time.Time)
+	// pushtoken.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	pushtoken.UpdateDefaultUpdatedAt = pushtokenDescUpdatedAt.UpdateDefault.(func() time.Time)
 }

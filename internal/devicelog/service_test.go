@@ -3,6 +3,7 @@ package devicelog
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +20,9 @@ type repoStub struct {
 	owned  bool
 	rows   []*ent.DeviceLog
 	levels []entlog.Level
+	used   []string
+	tags   []string
+	tag    string
 	limit  int
 	cutoff time.Time
 }
@@ -28,13 +32,15 @@ func (r *repoStub) CreateBatch(_ context.Context, _ uuid.UUID, logs []NewLog) er
 	return nil
 }
 func (r *repoStub) DeviceOwned(context.Context, string, uuid.UUID) (bool, error) { return r.owned, nil }
-func (r *repoStub) List(_ context.Context, _ uuid.UUID, levels []entlog.Level, _ int64, limit int) ([]*ent.DeviceLog, error) {
-	r.levels, r.limit = levels, limit
+func (r *repoStub) List(_ context.Context, _ uuid.UUID, levels []entlog.Level, tag string, _ int64, limit int) ([]*ent.DeviceLog, error) {
+	r.levels, r.tag, r.limit = levels, tag, limit
 	if len(r.rows) > limit {
 		return r.rows[:limit], nil
 	}
 	return r.rows, nil
 }
+func (r *repoStub) Levels(context.Context, uuid.UUID) ([]string, error) { return r.used, nil }
+func (r *repoStub) Tags(context.Context, uuid.UUID) ([]string, error)   { return r.tags, nil }
 func (r *repoStub) DeleteOlderThan(_ context.Context, cutoff time.Time) (int, error) {
 	r.cutoff = cutoff
 	return 0, nil
@@ -84,6 +90,28 @@ func TestListChecksOwnerFiltersLevelAndPaginates(t *testing.T) {
 
 	repo.owned = false
 	if _, _, err := service.List(context.Background(), "u", uuid.New(), ListQuery{}); !errors.Is(err, owner.ErrDeviceNotFound) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestFiltersAreTheStoredValuesInOrder(t *testing.T) {
+	repo := &repoStub{owned: true, used: []string{"error", "info"}, tags: []string{"wifi", "boot"}}
+	service := NewService(repo)
+	filters, err := service.Filters(context.Background(), "u", uuid.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(filters.Levels, []string{"info", "error"}) || !slices.Equal(filters.Tags, []string{"boot", "wifi"}) {
+		t.Fatalf("filters = %+v", filters)
+	}
+	if _, _, err := service.List(context.Background(), "u", uuid.New(), ListQuery{Only: "info", Tag: "wifi"}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(repo.levels, []entlog.Level{entlog.LevelInfo}) || repo.tag != "wifi" {
+		t.Fatalf("listed levels %v, tag %q", repo.levels, repo.tag)
+	}
+	repo.owned = false
+	if _, err := service.Filters(context.Background(), "u", uuid.New()); !errors.Is(err, owner.ErrDeviceNotFound) {
 		t.Fatalf("got %v", err)
 	}
 }
