@@ -12,18 +12,19 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
-// PushToken is the model entity for the PushToken schema.
+// App installs that can get push notifications, each tied to its signed-in user.
 type PushToken struct {
 	config `json:"-"`
 	// ID of the ent.
+	// Primary key
 	ID int64 `json:"id,omitempty"`
 	// Firebase Installation ID that notifications are sent to
 	Token string `json:"-"`
 	// Clerk user id signed in on that install
 	UserID string `json:"user_id,omitempty"`
-	// Platform holds the value of the "platform" field.
+	// Phone system the app runs on
 	Platform pushtoken.Platform `json:"platform,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
+	// When the install first registered
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// When the app last confirmed the token
 	UpdatedAt    time.Time `json:"updated_at,omitempty"`

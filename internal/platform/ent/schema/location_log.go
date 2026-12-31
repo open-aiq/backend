@@ -5,6 +5,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -21,9 +22,11 @@ type LocationLog struct {
 func (LocationLog) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id").
-			Immutable(),
+			Immutable().
+			Comment("Primary key"),
 		field.UUID("device_id", uuid.UUID{}).
-			Immutable(),
+			Immutable().
+			Comment("Internal id of the device that was there"),
 		field.Float("lat").
 			Min(-90).
 			Max(90).
@@ -75,5 +78,13 @@ func (LocationLog) Indexes() []ent.Index {
 		// Finds the current entry, and makes a resent entry a no-op.
 		index.Fields("device_id", "taken_at").
 			Unique(),
+	}
+}
+
+// Annotations of the LocationLog. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (LocationLog) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("Places a monitor has been. The entry with the newest taken_at is where it is now."),
 	}
 }
