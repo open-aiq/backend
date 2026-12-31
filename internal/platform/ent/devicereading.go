@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// DeviceReading is the model entity for the DeviceReading schema.
+// Air quality and climate measurements a monitor uploaded.
 type DeviceReading struct {
 	config `json:"-"`
 	// ID of the ent.
@@ -42,11 +42,11 @@ type DeviceReading struct {
 	TemperatureProvider string `json:"temperature_provider,omitempty"`
 	// Where the device was when the reading arrived; null if it had no location
 	LocationLogID *int64 `json:"location_log_id,omitempty"`
-	// Latitude when the reading was taken; absent if no location fix
+	// No longer written; location_log_id replaced it. Latitude in older readings
 	Lat *float64 `json:"lat,omitempty"`
-	// Longitude when the reading was taken; absent if no location fix
+	// No longer written; location_log_id replaced it. Longitude in older readings
 	Lon *float64 `json:"lon,omitempty"`
-	// Source of the location fix, e.g. "mobile"; absent if no location fix
+	// No longer written; location_log_id replaced it. Source of the location in older readings, e.g. "mobile"
 	LocationProvider string `json:"location_provider,omitempty"`
 	// When the row was inserted
 	CreatedAt time.Time `json:"created_at,omitempty"`

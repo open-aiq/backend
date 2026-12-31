@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -20,12 +21,15 @@ type DeviceLog struct {
 func (DeviceLog) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id").
-			Immutable(),
+			Immutable().
+			Comment("Primary key; higher means received later"),
 		field.UUID("device_id", uuid.UUID{}).
-			Immutable(),
+			Immutable().
+			Comment("Internal id of the device that uploaded the entry"),
 		field.Enum("level").
 			Values("debug", "info", "warn", "error").
-			Immutable(),
+			Immutable().
+			Comment("How serious the event is"),
 		field.String("tag").
 			MaxLen(32).
 			Default("").
@@ -34,7 +38,8 @@ func (DeviceLog) Fields() []ent.Field {
 		field.String("message").
 			NotEmpty().
 			MaxLen(256).
-			Immutable(),
+			Immutable().
+			Comment("What happened, in the firmware's words"),
 		field.Int64("uptime_ms").
 			Min(0).
 			Immutable().
@@ -73,5 +78,13 @@ func (DeviceLog) Indexes() []ent.Index {
 		index.Fields("device_id", "id"),
 		// Retention purges by age.
 		index.Fields("created_at"),
+	}
+}
+
+// Annotations of the DeviceLog. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (DeviceLog) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("Important events a monitor uploaded for troubleshooting: warnings, errors, boots, WiFi and updates."),
 	}
 }

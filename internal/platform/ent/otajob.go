@@ -15,10 +15,11 @@ import (
 	"github.com/google/uuid"
 )
 
-// OtaJob is the model entity for the OtaJob schema.
+// Firmware updates an owner approved, each for one monitor and one release.
 type OtaJob struct {
 	config `json:"-"`
 	// ID of the ent.
+	// Primary key
 	ID uuid.UUID `json:"id,omitempty"`
 	// Internal id of the device being updated
 	DeviceID uuid.UUID `json:"device_id,omitempty"`
@@ -32,11 +33,11 @@ type OtaJob struct {
 	Error *string `json:"error,omitempty"`
 	// Clerk user id that approved the update
 	ApprovedBy string `json:"approved_by,omitempty"`
-	// ApprovedAt holds the value of the "approved_at" field.
+	// When the owner approved the update
 	ApprovedAt time.Time `json:"approved_at,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
+	// When the job was created
 	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
+	// When the job last changed
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the OtaJobQuery when eager-loading is set.

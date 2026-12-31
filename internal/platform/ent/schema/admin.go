@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"github.com/google/uuid"
 )
@@ -19,7 +20,8 @@ func (Admin) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("id", uuid.UUID{}).
 			Default(uuid.New).
-			Immutable(),
+			Immutable().
+			Comment("Primary key"),
 		field.String("email").
 			NotEmpty().
 			MaxLen(320).
@@ -46,6 +48,15 @@ func (Admin) Fields() []ent.Field {
 			Comment("When the admin first used their access"),
 		field.Time("created_at").
 			Default(time.Now).
-			Immutable(),
+			Immutable().
+			Comment("When the invitation was made"),
+	}
+}
+
+// Annotations of the Admin. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (Admin) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("People who may use the admin pages. A row starts as an invitation by email; the first visit ties it to a Clerk user."),
 	}
 }

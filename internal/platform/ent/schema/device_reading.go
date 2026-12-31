@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
@@ -64,16 +65,16 @@ func (DeviceReading) Fields() []ent.Field {
 			Nillable().
 			Min(-90).
 			Max(90).
-			Comment("Latitude when the reading was taken; absent if no location fix"),
+			Comment("No longer written; location_log_id replaced it. Latitude in older readings"),
 		field.Float("lon").
 			Optional().
 			Nillable().
 			Min(-180).
 			Max(180).
-			Comment("Longitude when the reading was taken; absent if no location fix"),
+			Comment("No longer written; location_log_id replaced it. Longitude in older readings"),
 		field.String("location_provider").
 			Optional().
-			Comment(`Source of the location fix, e.g. "mobile"; absent if no location fix`),
+			Comment(`No longer written; location_log_id replaced it. Source of the location in older readings, e.g. "mobile"`),
 		field.Time("created_at").
 			Default(time.Now).
 			Immutable().
@@ -107,5 +108,13 @@ func (DeviceReading) Indexes() []ent.Index {
 		index.Fields("device_id", "created_at"),
 		// Deleting a location log looks up the readings that point at it.
 		index.Fields("location_log_id"),
+	}
+}
+
+// Annotations of the DeviceReading. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (DeviceReading) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("Air quality and climate measurements a monitor uploaded."),
 	}
 }

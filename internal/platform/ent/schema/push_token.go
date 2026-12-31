@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	entschema "entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -18,7 +19,8 @@ type PushToken struct {
 func (PushToken) Fields() []ent.Field {
 	return []ent.Field{
 		field.Int64("id").
-			Immutable(),
+			Immutable().
+			Comment("Primary key"),
 		field.String("token").
 			NotEmpty().
 			MaxLen(4096).
@@ -30,10 +32,12 @@ func (PushToken) Fields() []ent.Field {
 			NotEmpty().
 			Comment("Clerk user id signed in on that install"),
 		field.Enum("platform").
-			Values("ios", "android"),
+			Values("ios", "android").
+			Comment("Phone system the app runs on"),
 		field.Time("created_at").
 			Default(time.Now).
-			Immutable(),
+			Immutable().
+			Comment("When the install first registered"),
 		field.Time("updated_at").
 			Default(time.Now).
 			UpdateDefault(time.Now).
@@ -45,5 +49,13 @@ func (PushToken) Fields() []ent.Field {
 func (PushToken) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("user_id", "updated_at"),
+	}
+}
+
+// Annotations of the PushToken. The comment describes the table in the
+// database diagram (cmd/erdgen).
+func (PushToken) Annotations() []entschema.Annotation {
+	return []entschema.Annotation{
+		entschema.Comment("App installs that can get push notifications, each tied to its signed-in user."),
 	}
 }
