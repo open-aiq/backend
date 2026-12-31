@@ -21,6 +21,10 @@ var (
 		Title: "Your account was deleted",
 		Body:  "An Open AIQ admin deleted your account, its monitors and their data.",
 	}
+	messageTest = push.Message{
+		Title: "Test notification",
+		Body:  "An Open AIQ admin sent this to check notifications work. Nothing changed.",
+	}
 	messageMonitorChanged = push.Message{
 		Title: "Monitor settings changed",
 		Body:  "An Open AIQ admin changed the settings of one of your monitors.",

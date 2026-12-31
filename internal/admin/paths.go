@@ -9,6 +9,8 @@ const (
 	PathUserSuspend   = "/admin/users/:userId/suspend"
 	PathUserUnsuspend = "/admin/users/:userId/unsuspend"
 
+	PathUserTestNotification = "/admin/users/:userId/test-notification"
+
 	PathUserDevices          = "/admin/users/:userId/devices"
 	PathUserDevice           = "/admin/users/:userId/devices/:id"
 	PathUserDeviceCurrent    = "/admin/users/:userId/devices/:id/current"

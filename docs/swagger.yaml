@@ -115,6 +115,11 @@ definitions:
       data:
         $ref: '#/definitions/admin.Me'
     type: object
+  admin.TestNotificationResponse:
+    properties:
+      data:
+        $ref: '#/definitions/push.Delivery'
+    type: object
   admin.UpdateUserRequest:
     properties:
       first_name:
@@ -769,8 +774,9 @@ definitions:
       available:
         allOf:
         - $ref: '#/definitions/firmware.Release'
-        description: Available is the newest release newer than CurrentVersion, if
-          any.
+        description: |-
+          Available is the newest release for the device's screen that is newer
+          than CurrentVersion, if any.
       current_version:
         description: |-
           CurrentVersion is the firmware the device last reported; null until its
@@ -827,6 +833,14 @@ definitions:
         example: Adds secure BLE pairing.
         maxLength: 4000
         type: string
+      screen:
+        description: Screen is the screen controller the image is built for; sh1106
+          when omitted.
+        enum:
+        - sh1106
+        - ssd1306
+        example: sh1106
+        type: string
       sha256:
         example: 53ff9481b8ea2e8ec2c9533432c1e66df99c68a0a9e3079dc455547b13d39346
         type: string
@@ -854,6 +868,12 @@ definitions:
       id:
         type: string
       notes:
+        type: string
+      screen:
+        enum:
+        - sh1106
+        - ssd1306
+        example: sh1106
         type: string
       sha256:
         type: string
@@ -941,6 +961,22 @@ definitions:
       name:
         example: name
         type: string
+    type: object
+  push.Delivery:
+    properties:
+      accepted:
+        description: |-
+          Accepted is how many of them Firebase took the message for. The phone
+          may still not show it, e.g. while it's offline.
+        example: 1
+        type: integer
+      enabled:
+        description: Enabled is false when the server has no Firebase credentials.
+        type: boolean
+      installs:
+        description: Installs is how many app installs the user has registered.
+        example: 2
+        type: integer
     type: object
   push.RemoveTokenRequest:
     properties:
@@ -1891,6 +1927,48 @@ paths:
       summary: Suspend a user
       tags:
       - Admin
+  /admin/users/{userId}/test-notification:
+    post:
+      description: Sends a fixed test message to the user's app installs now, and
+        says how many Firebase accepted it for.
+      parameters:
+      - description: User id (user_...)
+        in: path
+        name: userId
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/admin.TestNotificationResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "422":
+          description: Unprocessable Entity
+          schema:
+            $ref: '#/definitions/problem.Problem'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/problem.Problem'
+      security:
+      - BearerAuth: []
+      summary: Send a user a test notification
+      tags:
+      - Admin
   /admin/users/{userId}/unsuspend:
     post:
       description: Lets the user sign in again, and notifies them.
@@ -2064,6 +2142,10 @@ paths:
         in: header
         name: X-Firmware-Version
         type: string
+      - description: 'Screen controller: sh1106 or ssd1306'
+        in: header
+        name: X-Screen
+        type: string
       - description: Sensor reading
         in: body
         name: request
@@ -2131,6 +2213,10 @@ paths:
         in: header
         name: X-Firmware-Version
         type: string
+      - description: 'Screen controller: sh1106 or ssd1306'
+        in: header
+        name: X-Screen
+        type: string
       - description: Location
         in: body
         name: request
@@ -2197,6 +2283,10 @@ paths:
         in: header
         name: X-Firmware-Version
         type: string
+      - description: 'Screen controller: sh1106 or ssd1306'
+        in: header
+        name: X-Screen
+        type: string
       - description: Log batch
         in: body
         name: request
@@ -2260,6 +2350,10 @@ paths:
         in: header
         name: X-Firmware-Version
         type: string
+      - description: 'Screen controller: sh1106 or ssd1306'
+        in: header
+        name: X-Screen
+        type: string
       produces:
       - application/json
       responses:
@@ -2303,6 +2397,10 @@ paths:
       - description: Running firmware version
         in: header
         name: X-Firmware-Version
+        type: string
+      - description: 'Screen controller: sh1106 or ssd1306'
+        in: header
+        name: X-Screen
         type: string
       - description: Progress report
         in: body
@@ -2763,7 +2861,7 @@ paths:
   /devices/{id}/ota:
     get:
       description: Returns the running firmware version, the newest newer release
-        (if any) and the latest update job.
+        for the device's screen (if any) and the latest update job.
       parameters:
       - description: Device id (UUID)
         in: path
@@ -2950,10 +3048,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: 'Registers an OTA image hosted at an HTTPS URL. Nothing calls it
-        automatically: after a device release, register the image by hand with the
-        FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in
-        the app.'
+      description: Registers an OTA image hosted at an HTTPS URL. Each version has
+        one image per screen. A device release registers both with the FIRMWARE_PUBLISH_TOKEN
+        bearer token. Owners are then offered the one that matches their monitor's
+        screen.
       parameters:
       - description: Bearer <FIRMWARE_PUBLISH_TOKEN>
         in: header

@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"go-aiq-backend/internal/platform/ent"
+	entdevice "go-aiq-backend/internal/platform/ent/device"
 	"go-aiq-backend/internal/platform/owner"
 )
 
@@ -16,6 +17,7 @@ type deviceRepositoryStub struct {
 	byDeviceID      *ent.Device
 	firmwareVersion string
 	firmwareWrites  int
+	screenWrites    int
 }
 
 func (r *deviceRepositoryStub) Create(context.Context, NewDevice) (*ent.Device, error) {
@@ -51,6 +53,13 @@ func (r *deviceRepositoryStub) SetFirmwareVersion(_ context.Context, _ uuid.UUID
 	if r.byDeviceID != nil {
 		r.byDeviceID.FirmwareVersion = &version
 	}
+	return nil
+}
+
+func (r *deviceRepositoryStub) SetScreen(_ context.Context, _ uuid.UUID, screen string) error {
+	value := entdevice.Screen(screen)
+	r.byDeviceID.Screen = &value
+	r.screenWrites++
 	return nil
 }
 
@@ -92,7 +101,7 @@ func TestAuthenticateDeviceRecordsChangedFirmwareVersion(t *testing.T) {
 	repo := &deviceRepositoryStub{byDeviceID: &ent.Device{ID: uuid.New(), DeviceKey: hashDeviceKey("sk_good"), FirmwareVersion: &old}}
 	service := NewService(repo, nil)
 
-	id, ok, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", "0.2.0")
+	id, ok, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", "0.2.0", "")
 	if err != nil || !ok || id != repo.byDeviceID.ID {
 		t.Fatalf("id = %s, ok = %v, err = %v", id, ok, err)
 	}
@@ -100,10 +109,10 @@ func TestAuthenticateDeviceRecordsChangedFirmwareVersion(t *testing.T) {
 		t.Fatalf("version = %q, writes = %d", repo.firmwareVersion, repo.firmwareWrites)
 	}
 
-	if _, _, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", "0.2.0"); err != nil {
+	if _, _, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", "0.2.0", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", ""); err != nil {
+	if _, _, err := service.AuthenticateDevice(context.Background(), "dev_1", "sk_good", "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if repo.firmwareWrites != 1 {
@@ -111,15 +120,42 @@ func TestAuthenticateDeviceRecordsChangedFirmwareVersion(t *testing.T) {
 	}
 }
 
+func TestAuthenticateDeviceRecordsChangedScreen(t *testing.T) {
+	repo := &deviceRepositoryStub{byDeviceID: &ent.Device{ID: uuid.New(), DeviceKey: hashDeviceKey("sk_good")}}
+	service := NewService(repo, nil)
+	for _, step := range []struct {
+		key, screen, want string
+		writes            int
+	}{
+		{"sk_bad", "ssd1306", "", 0},
+		{"sk_good", "", "", 0},
+		{"sk_good", "sh1106", "sh1106", 1},
+		{"sk_good", "sh1106", "sh1106", 1},
+		{"sk_good", "", "sh1106", 1},
+		{"sk_good", "ssd1306", "ssd1306", 2},
+	} {
+		if _, _, err := service.AuthenticateDevice(context.Background(), "dev_1", step.key, "", step.screen); err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		if repo.byDeviceID.Screen != nil {
+			got = string(*repo.byDeviceID.Screen)
+		}
+		if got != step.want || repo.screenWrites != step.writes {
+			t.Fatalf("%+v: screen = %q, writes = %d", step, got, repo.screenWrites)
+		}
+	}
+}
+
 func TestAuthenticateDeviceRejectsBadCredentials(t *testing.T) {
 	repo := &deviceRepositoryStub{byDeviceID: &ent.Device{ID: uuid.New(), DeviceKey: hashDeviceKey("sk_good")}}
-	if _, ok, err := NewService(repo, nil).AuthenticateDevice(context.Background(), "dev_1", "sk_bad", "0.2.0"); ok || err != nil {
+	if _, ok, err := NewService(repo, nil).AuthenticateDevice(context.Background(), "dev_1", "sk_bad", "0.2.0", ""); ok || err != nil {
 		t.Fatalf("wrong key: ok = %v, err = %v", ok, err)
 	}
 	if repo.firmwareWrites != 0 {
 		t.Fatal("firmware version must not be recorded for a rejected device")
 	}
-	if _, ok, err := NewService(&deviceRepositoryStub{}, nil).AuthenticateDevice(context.Background(), "dev_x", "sk", ""); ok || err != nil {
+	if _, ok, err := NewService(&deviceRepositoryStub{}, nil).AuthenticateDevice(context.Background(), "dev_x", "sk", "", ""); ok || err != nil {
 		t.Fatalf("unknown device: ok = %v, err = %v", ok, err)
 	}
 }

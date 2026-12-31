@@ -20,6 +20,8 @@ type FirmwareRelease struct {
 	ID uuid.UUID `json:"id,omitempty"`
 	// Semantic version without a leading "v", e.g. "0.2.0"
 	Version string `json:"version,omitempty"`
+	// Screen controller the image is built for
+	Screen firmwarerelease.Screen `json:"screen,omitempty"`
 	// HTTPS URL of the OTA app image (.bin)
 	URL string `json:"url,omitempty"`
 	// Lowercase hex SHA-256 of the image
@@ -61,7 +63,7 @@ func (*FirmwareRelease) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case firmwarerelease.FieldSize:
 			values[i] = new(sql.NullInt64)
-		case firmwarerelease.FieldVersion, firmwarerelease.FieldURL, firmwarerelease.FieldSha256, firmwarerelease.FieldNotes:
+		case firmwarerelease.FieldVersion, firmwarerelease.FieldScreen, firmwarerelease.FieldURL, firmwarerelease.FieldSha256, firmwarerelease.FieldNotes:
 			values[i] = new(sql.NullString)
 		case firmwarerelease.FieldCreatedAt:
 			values[i] = new(sql.NullTime)
@@ -93,6 +95,12 @@ func (_m *FirmwareRelease) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field version", values[i])
 			} else if value.Valid {
 				_m.Version = value.String
+			}
+		case firmwarerelease.FieldScreen:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field screen", values[i])
+			} else if value.Valid {
+				_m.Screen = firmwarerelease.Screen(value.String)
 			}
 		case firmwarerelease.FieldURL:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -167,6 +175,9 @@ func (_m *FirmwareRelease) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("version=")
 	builder.WriteString(_m.Version)
+	builder.WriteString(", ")
+	builder.WriteString("screen=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Screen))
 	builder.WriteString(", ")
 	builder.WriteString("url=")
 	builder.WriteString(_m.URL)

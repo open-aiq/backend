@@ -3,6 +3,7 @@
 package firmwarerelease
 
 import (
+	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -17,6 +18,8 @@ const (
 	FieldID = "id"
 	// FieldVersion holds the string denoting the version field in the database.
 	FieldVersion = "version"
+	// FieldScreen holds the string denoting the screen field in the database.
+	FieldScreen = "screen"
 	// FieldURL holds the string denoting the url field in the database.
 	FieldURL = "url"
 	// FieldSha256 holds the string denoting the sha256 field in the database.
@@ -44,6 +47,7 @@ const (
 var Columns = []string{
 	FieldID,
 	FieldVersion,
+	FieldScreen,
 	FieldURL,
 	FieldSha256,
 	FieldSize,
@@ -78,6 +82,32 @@ var (
 	DefaultID func() uuid.UUID
 )
 
+// Screen defines the type for the "screen" enum field.
+type Screen string
+
+// ScreenSh1106 is the default value of the Screen enum.
+const DefaultScreen = ScreenSh1106
+
+// Screen values.
+const (
+	ScreenSh1106  Screen = "sh1106"
+	ScreenSsd1306 Screen = "ssd1306"
+)
+
+func (s Screen) String() string {
+	return string(s)
+}
+
+// ScreenValidator is a validator for the "screen" field enum values. It is called by the builders before save.
+func ScreenValidator(s Screen) error {
+	switch s {
+	case ScreenSh1106, ScreenSsd1306:
+		return nil
+	default:
+		return fmt.Errorf("firmwarerelease: invalid enum value for screen field: %q", s)
+	}
+}
+
 // OrderOption defines the ordering options for the FirmwareRelease queries.
 type OrderOption func(*sql.Selector)
 
@@ -89,6 +119,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByVersion orders the results by the version field.
 func ByVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVersion, opts...).ToFunc()
+}
+
+// ByScreen orders the results by the screen field.
+func ByScreen(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldScreen, opts...).ToFunc()
 }
 
 // ByURL orders the results by the url field.

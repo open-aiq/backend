@@ -3,6 +3,7 @@
 package device
 
 import (
+	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -29,6 +30,8 @@ const (
 	FieldIsLocationPublic = "is_location_public"
 	// FieldFirmwareVersion holds the string denoting the firmware_version field in the database.
 	FieldFirmwareVersion = "firmware_version"
+	// FieldScreen holds the string denoting the screen field in the database.
+	FieldScreen = "screen"
 	// FieldDeviceKey holds the string denoting the device_key field in the database.
 	FieldDeviceKey = "device_key"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -85,6 +88,7 @@ var Columns = []string{
 	FieldIsPublic,
 	FieldIsLocationPublic,
 	FieldFirmwareVersion,
+	FieldScreen,
 	FieldDeviceKey,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -124,6 +128,29 @@ var (
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
+
+// Screen defines the type for the "screen" enum field.
+type Screen string
+
+// Screen values.
+const (
+	ScreenSh1106  Screen = "sh1106"
+	ScreenSsd1306 Screen = "ssd1306"
+)
+
+func (s Screen) String() string {
+	return string(s)
+}
+
+// ScreenValidator is a validator for the "screen" field enum values. It is called by the builders before save.
+func ScreenValidator(s Screen) error {
+	switch s {
+	case ScreenSh1106, ScreenSsd1306:
+		return nil
+	default:
+		return fmt.Errorf("device: invalid enum value for screen field: %q", s)
+	}
+}
 
 // OrderOption defines the ordering options for the Device queries.
 type OrderOption func(*sql.Selector)
@@ -166,6 +193,11 @@ func ByIsLocationPublic(opts ...sql.OrderTermOption) OrderOption {
 // ByFirmwareVersion orders the results by the firmware_version field.
 func ByFirmwareVersion(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFirmwareVersion, opts...).ToFunc()
+}
+
+// ByScreen orders the results by the screen field.
+func ByScreen(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldScreen, opts...).ToFunc()
 }
 
 // ByDeviceKey orders the results by the device_key field.

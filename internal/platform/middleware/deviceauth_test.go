@@ -15,10 +15,12 @@ type authenticatorStub struct {
 	id      uuid.UUID
 	err     error
 	version string
+	screen  string
 }
 
-func (a *authenticatorStub) AuthenticateDevice(_ context.Context, _, _, version string) (uuid.UUID, bool, error) {
+func (a *authenticatorStub) AuthenticateDevice(_ context.Context, _, _, version, screen string) (uuid.UUID, bool, error) {
 	a.version = version
+	a.screen = screen
 	return a.id, a.id != uuid.Nil, a.err
 }
 
@@ -67,13 +69,16 @@ func TestDeviceAuthStoresDeviceAndNormalizesFirmwareVersion(t *testing.T) {
 	id := uuid.New()
 	auth := &authenticatorStub{id: id}
 	w, seen := serveDeviceAuth(t, auth, map[string]string{
-		HeaderDeviceID: "dev_1", HeaderDeviceKey: "sk_1", HeaderFirmwareVersion: "v0.2.0",
+		HeaderDeviceID: "dev_1", HeaderDeviceKey: "sk_1", HeaderFirmwareVersion: "v0.2.0", HeaderScreen: "ssd1306",
 	})
 	if w.Code != http.StatusNoContent || seen != id {
 		t.Fatalf("status = %d, id = %s", w.Code, seen)
 	}
 	if auth.version != "0.2.0" {
 		t.Fatalf("version = %q", auth.version)
+	}
+	if auth.screen != "ssd1306" {
+		t.Fatalf("screen = %q", auth.screen)
 	}
 }
 
@@ -91,6 +96,20 @@ func TestNormalizeFirmwareVersion(t *testing.T) {
 	for input, want := range cases {
 		if got := NormalizeFirmwareVersion(input); got != want {
 			t.Errorf("NormalizeFirmwareVersion(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestNormalizeScreen(t *testing.T) {
+	cases := map[string]string{
+		"sh1106":    "sh1106",
+		" SSD1306 ": "ssd1306",
+		"":          "",
+		"st7789":    "",
+	}
+	for input, want := range cases {
+		if got := NormalizeScreen(input); got != want {
+			t.Errorf("NormalizeScreen(%q) = %q, want %q", input, got, want)
 		}
 	}
 }

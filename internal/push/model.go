@@ -17,3 +17,14 @@ type Message struct {
 	Title string
 	Body  string
 }
+
+// Delivery is how a message sent with Service.Test fared.
+type Delivery struct {
+	// Enabled is false when the server has no Firebase credentials.
+	Enabled bool `json:"enabled"`
+	// Installs is how many app installs the user has registered.
+	Installs int `json:"installs" example:"2"`
+	// Accepted is how many of them Firebase took the message for. The phone
+	// may still not show it, e.g. while it's offline.
+	Accepted int `json:"accepted" example:"1"`
+}

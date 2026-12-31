@@ -7,6 +7,7 @@ import (
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
+	"entgo.io/ent/schema/index"
 	"github.com/google/uuid"
 )
 
@@ -26,9 +27,13 @@ func (FirmwareRelease) Fields() []ent.Field {
 		field.String("version").
 			NotEmpty().
 			MaxLen(32).
-			Unique().
 			Immutable().
 			Comment(`Semantic version without a leading "v", e.g. "0.2.0"`),
+		field.Enum("screen").
+			Values("sh1106", "ssd1306").
+			Default("sh1106").
+			Immutable().
+			Comment("Screen controller the image is built for"),
 		field.String("url").
 			NotEmpty().
 			MaxLen(2048).
@@ -49,6 +54,14 @@ func (FirmwareRelease) Fields() []ent.Field {
 		field.Time("created_at").
 			Default(time.Now).
 			Immutable(),
+	}
+}
+
+// Indexes of the FirmwareRelease.
+func (FirmwareRelease) Indexes() []ent.Index {
+	return []ent.Index{
+		// One image per version and screen.
+		index.Fields("version", "screen").Unique(),
 	}
 }
 

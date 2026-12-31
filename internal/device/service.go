@@ -152,10 +152,10 @@ func (s *Service) RotateKey(ctx context.Context, ownerID string, id uuid.UUID) (
 // AuthenticateDevice verifies a device_id/device_key pair and returns the
 // device's internal id. ok is false when the pair doesn't authenticate; an
 // unknown device and a wrong key look the same, so device ids can't be
-// probed. It records the firmware version the device reported when that
-// changed; an empty version is ignored. Implements
+// probed. It records the firmware version and screen the device reported when
+// they changed; empty values are ignored. Implements
 // middleware.DeviceAuthenticator.
-func (s *Service) AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion string) (id uuid.UUID, ok bool, err error) {
+func (s *Service) AuthenticateDevice(ctx context.Context, deviceID, deviceKey, firmwareVersion, screen string) (id uuid.UUID, ok bool, err error) {
 	d, err := s.repo.GetByDeviceID(ctx, deviceID)
 	if errors.Is(err, owner.ErrDeviceNotFound) {
 		return uuid.Nil, false, nil
@@ -169,6 +169,11 @@ func (s *Service) AuthenticateDevice(ctx context.Context, deviceID, deviceKey, f
 	if firmwareVersion != "" && (d.FirmwareVersion == nil || *d.FirmwareVersion != firmwareVersion) {
 		if err := s.repo.SetFirmwareVersion(ctx, d.ID, firmwareVersion); err != nil {
 			return uuid.Nil, false, fmt.Errorf("record firmware version: %w", err)
+		}
+	}
+	if screen != "" && (d.Screen == nil || string(*d.Screen) != screen) {
+		if err := s.repo.SetScreen(ctx, d.ID, screen); err != nil {
+			return uuid.Nil, false, fmt.Errorf("record screen: %w", err)
 		}
 	}
 	return d.ID, true, nil

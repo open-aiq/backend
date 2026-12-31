@@ -124,3 +124,30 @@ func TestNewFCMRejectsBadCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestTestReportsWhatFirebaseAccepted(t *testing.T) {
+	tokens := []string{"gone", "broken", "good"}
+	errs := map[string]error{"gone": ErrTokenGone, "broken": errors.New("firebase down")}
+	tests := map[string]struct {
+		repo   *repositoryStub
+		sender Sender
+		want   Delivery
+	}{
+		"push is off":  {&repositoryStub{tokens: tokens}, nil, Delivery{}},
+		"no installs":  {&repositoryStub{}, &senderStub{}, Delivery{Enabled: true}},
+		"some refused": {&repositoryStub{tokens: tokens}, &senderStub{errs: errs}, Delivery{Enabled: true, Installs: 3, Accepted: 1}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := newTestService(test.repo, test.sender).Test(context.Background(), "user_1", Message{})
+			if err != nil || *got != test.want {
+				t.Fatalf("got %+v, err = %v", got, err)
+			}
+		})
+	}
+
+	repo := &repositoryStub{tokensErr: errors.New("database down")}
+	if _, err := newTestService(repo, &senderStub{}).Test(context.Background(), "user_1", Message{}); err == nil {
+		t.Fatal("a failed token lookup was hidden")
+	}
+}

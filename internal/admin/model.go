@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"go-aiq-backend/internal/push"
 )
 
 // Me confirms the caller's admin access.
@@ -107,6 +109,10 @@ type MeResponse struct {
 
 type UserResponse struct {
 	Data User `json:"data"`
+}
+
+type TestNotificationResponse struct {
+	Data push.Delivery `json:"data"`
 }
 
 type ListUsersResponse struct {

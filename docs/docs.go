@@ -1389,6 +1389,70 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/users/{userId}/test-notification": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Sends a fixed test message to the user's app installs now, and says how many Firebase accepted it for.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin"
+                ],
+                "summary": "Send a user a test notification",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User id (user_...)",
+                        "name": "userId",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/admin.TestNotificationResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "422": {
+                        "description": "Unprocessable Entity",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/problem.Problem"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/users/{userId}/unsuspend": {
             "post": {
                 "security": [
@@ -1654,6 +1718,12 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
+                        "in": "header"
+                    },
+                    {
                         "description": "Sensor reading",
                         "name": "request",
                         "in": "body",
@@ -1747,6 +1817,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Running firmware version",
                         "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
                         "in": "header"
                     },
                     {
@@ -1846,6 +1922,12 @@ const docTemplate = `{
                         "in": "header"
                     },
                     {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
+                        "in": "header"
+                    },
+                    {
                         "description": "Log batch",
                         "name": "request",
                         "in": "body",
@@ -1937,6 +2019,12 @@ const docTemplate = `{
                         "description": "Running firmware version",
                         "name": "X-Firmware-Version",
                         "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -1999,6 +2087,12 @@ const docTemplate = `{
                         "type": "string",
                         "description": "Running firmware version",
                         "name": "X-Firmware-Version",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Screen controller: sh1106 or ssd1306",
+                        "name": "X-Screen",
                         "in": "header"
                     },
                     {
@@ -2694,7 +2788,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the running firmware version, the newest newer release (if any) and the latest update job.",
+                "description": "Returns the running firmware version, the newest newer release for the device's screen (if any) and the latest update job.",
                 "produces": [
                     "application/json"
                 ],
@@ -2969,7 +3063,7 @@ const docTemplate = `{
         },
         "/firmware/releases": {
             "post": {
-                "description": "Registers an OTA image hosted at an HTTPS URL. Nothing calls it automatically: after a device release, register the image by hand with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the update in the app.",
+                "description": "Registers an OTA image hosted at an HTTPS URL. Each version has one image per screen. A device release registers both with the FIRMWARE_PUBLISH_TOKEN bearer token. Owners are then offered the one that matches their monitor's screen.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3624,6 +3718,14 @@ const docTemplate = `{
             "properties": {
                 "data": {
                     "$ref": "#/definitions/admin.Me"
+                }
+            }
+        },
+        "admin.TestNotificationResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "$ref": "#/definitions/push.Delivery"
                 }
             }
         },
@@ -4548,7 +4650,7 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "available": {
-                    "description": "Available is the newest release newer than CurrentVersion, if any.",
+                    "description": "Available is the newest release for the device's screen that is newer\nthan CurrentVersion, if any.",
                     "allOf": [
                         {
                             "$ref": "#/definitions/firmware.Release"
@@ -4640,6 +4742,15 @@ const docTemplate = `{
                     "maxLength": 4000,
                     "example": "Adds secure BLE pairing."
                 },
+                "screen": {
+                    "description": "Screen is the screen controller the image is built for; sh1106 when omitted.",
+                    "type": "string",
+                    "enum": [
+                        "sh1106",
+                        "ssd1306"
+                    ],
+                    "example": "sh1106"
+                },
                 "sha256": {
                     "type": "string",
                     "example": "53ff9481b8ea2e8ec2c9533432c1e66df99c68a0a9e3079dc455547b13d39346"
@@ -4671,6 +4782,14 @@ const docTemplate = `{
                 },
                 "notes": {
                     "type": "string"
+                },
+                "screen": {
+                    "type": "string",
+                    "enum": [
+                        "sh1106",
+                        "ssd1306"
+                    ],
+                    "example": "sh1106"
                 },
                 "sha256": {
                     "type": "string"
@@ -4789,6 +4908,25 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "name"
+                }
+            }
+        },
+        "push.Delivery": {
+            "type": "object",
+            "properties": {
+                "accepted": {
+                    "description": "Accepted is how many of them Firebase took the message for. The phone\nmay still not show it, e.g. while it's offline.",
+                    "type": "integer",
+                    "example": 1
+                },
+                "enabled": {
+                    "description": "Enabled is false when the server has no Firebase credentials.",
+                    "type": "boolean"
+                },
+                "installs": {
+                    "description": "Installs is how many app installs the user has registered.",
+                    "type": "integer",
+                    "example": 2
                 }
             }
         },

@@ -416,6 +416,36 @@ func FirmwareVersionContainsFold(v string) predicate.Device {
 	return predicate.Device(sql.FieldContainsFold(FieldFirmwareVersion, v))
 }
 
+// ScreenEQ applies the EQ predicate on the "screen" field.
+func ScreenEQ(v Screen) predicate.Device {
+	return predicate.Device(sql.FieldEQ(FieldScreen, v))
+}
+
+// ScreenNEQ applies the NEQ predicate on the "screen" field.
+func ScreenNEQ(v Screen) predicate.Device {
+	return predicate.Device(sql.FieldNEQ(FieldScreen, v))
+}
+
+// ScreenIn applies the In predicate on the "screen" field.
+func ScreenIn(vs ...Screen) predicate.Device {
+	return predicate.Device(sql.FieldIn(FieldScreen, vs...))
+}
+
+// ScreenNotIn applies the NotIn predicate on the "screen" field.
+func ScreenNotIn(vs ...Screen) predicate.Device {
+	return predicate.Device(sql.FieldNotIn(FieldScreen, vs...))
+}
+
+// ScreenIsNil applies the IsNil predicate on the "screen" field.
+func ScreenIsNil() predicate.Device {
+	return predicate.Device(sql.FieldIsNull(FieldScreen))
+}
+
+// ScreenNotNil applies the NotNil predicate on the "screen" field.
+func ScreenNotNil() predicate.Device {
+	return predicate.Device(sql.FieldNotNull(FieldScreen))
+}
+
 // DeviceKeyEQ applies the EQ predicate on the "device_key" field.
 func DeviceKeyEQ(v string) predicate.Device {
 	return predicate.Device(sql.FieldEQ(FieldDeviceKey, v))
