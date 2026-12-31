@@ -1,6 +1,8 @@
 # Checks every PR into main with `make ci`, the same steps `make release`
 # runs before it builds. Each step is its own make target, so a failure
 # points at it; run `make ci:<step>` to repeat one locally.
+# The merge queue runs it again on main plus the PR, and only merges if that
+# passes, so a push to main runs no checks; it only pings the docs site.
 name: CI
 
 on:
@@ -8,6 +10,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  merge_group:
   workflow_dispatch:
 
 permissions:
@@ -17,9 +20,10 @@ jobs:
   ci:
     name: make ci
     runs-on: ubuntu-latest
+    # Skipped on a push to main: the merge queue already checked that commit.
     # A PR from deploy is the back-merge after a release; that code was
-    # already checked, so skip it.
-    if: github.head_ref != 'deploy'
+    # already checked too.
+    if: github.event_name != 'push' && github.head_ref != 'deploy'
     env:
       # Asks tools for color even though Actions isn't a terminal. The step
       # headers (scripts/ci-step.sh) turn color on in Actions by themselves.
@@ -33,6 +37,8 @@ jobs:
         run: make ci:format
       - name: README · docs link stub
         run: make ci:readme
+      - name: Workflows · JSON built with jq
+        run: make ci:workflows
       - name: Modules · go mod tidy and verify
         run: make ci:mod
       - name: Lint · go vet and staticcheck
@@ -46,13 +52,12 @@ jobs:
       - name: Build · go build
         run: make ci:build
 
-  # After main passes, send a code-push event to the docs repository. Its
-  # code-push handler (.github/workflows/refs.yml in open-aiq/docs) checks
+  # After each merge into main, send a code-push event to the docs
+  # repository. Its handler (.github/workflows/refs.yml in open-aiq/docs) checks
   # the docs' code references against this repository's main. A missed
   # ping never fails CI here: the docs site also checks on its own builds.
   tell-docs:
     name: Ask docs to check code references
-    needs: ci
     if: github.event_name == 'push' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     steps:

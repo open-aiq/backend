@@ -40,7 +40,7 @@ DIST           ?= dist
 BINARY         ?= server
 PLATFORMS      ?= linux/amd64 linux/arm64 darwin/arm64
 
-.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme swagger\:gen build build\:run build\:clean orm\:gen places\:gen photos\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
+.PHONY: go\:check help init dev dev\:raw format\:fix format\:check lint\:check lint\:fix test verify ci ci\:format ci\:mod ci\:lint ci\:generate ci\:vuln ci\:test ci\:build ci\:readme ci\:workflows swagger\:gen build build\:run build\:clean orm\:gen places\:gen photos\:gen migration\:gen migration\:apply require-database-url db\:seed db\:up db\:down db\:backup db\:backups\:clean db\:clean db\:logs db\:shell release
 
 ## help: Show available commands
 help:
@@ -116,10 +116,11 @@ verify:
 	@$(MAKE) --no-print-directory lint:check
 	@$(MAKE) --no-print-directory test
 
-## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:readme, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
+## ci: Run every CI step, as PRs into main and make release do: ci:format, ci:readme, ci:workflows, ci:mod, ci:lint, ci:generate, ci:vuln, ci:test, ci:build
 ci:
 	@$(MAKE) --no-print-directory ci:format
 	@$(MAKE) --no-print-directory ci:readme
+	@$(MAKE) --no-print-directory ci:workflows
 	@$(MAKE) --no-print-directory ci:mod
 	@$(MAKE) --no-print-directory ci:lint
 	@$(MAKE) --no-print-directory ci:generate
@@ -131,6 +132,11 @@ ci:
 ci\:format:
 	@$(CI_STEP) ci:format "Go formatting" "gofmt -l cmd internal *.go" \
 		$(MAKE) --no-print-directory format:check
+
+## ci:workflows: CI step: check workflows build their JSON with jq
+ci\:workflows:
+	@$(CI_STEP) ci:workflows "Workflow JSON is built with jq" "bash scripts/check-workflow-json.sh" \
+		bash scripts/check-workflow-json.sh
 
 ## ci:readme: CI step: check README.md is the docs link stub (readme_test.go)
 ci\:readme:
